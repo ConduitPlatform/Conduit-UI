@@ -53,6 +53,7 @@ const FormSchema = z
       z.literal('sendgrid'),
       z.literal('mailersend'),
       z.literal('amazonSes'),
+      z.literal('mailkube'),
     ]),
     transportSettings: z.object({
       mailgun: z.object({
@@ -88,6 +89,13 @@ const FormSchema = z
         accessKeyId: z.string(),
         secretAccessKey: z.string(),
       }),
+      // Optional so the form still saves against a backend without the Mailkube transport.
+      mailkube: z
+        .object({
+          apiKey: z.string(),
+          userAgentSuffix: z.string().optional(),
+        })
+        .optional(),
     }),
   })
   .refine(
@@ -105,6 +113,8 @@ const FormSchema = z
           return !isEmpty(schema.transportSettings.mailersend);
         case 'amazonSes':
           return !isEmpty(schema.transportSettings.amazonSes);
+        case 'mailkube':
+          return !isEmpty(schema.transportSettings.mailkube);
         default:
           return false;
       }

@@ -26,7 +26,8 @@ export type TransportProviders =
   | 'mandrill'
   | 'sendgrid'
   | 'mailersend'
-  | 'amazonSes';
+  | 'amazonSes'
+  | 'mailkube';
 
 export interface TransportSettings {
   mailgun: MailgunSettings;
@@ -35,6 +36,7 @@ export interface TransportSettings {
   sendgrid: SendgridSettings;
   mailersend: MailersendSettings;
   amazonSes: AmazonSesSettings;
+  mailkube?: MailkubeSettings;
 }
 
 export interface MailgunSettings {
@@ -74,4 +76,9 @@ export interface AmazonSesSettings {
   region: string;
   accessKeyId: string;
   secretAccessKey: string;
+}
+
+export interface MailkubeSettings {
+  apiKey: string;
+  userAgentSuffix?: string;
 }
