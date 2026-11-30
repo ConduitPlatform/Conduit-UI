@@ -36,7 +36,7 @@ export interface TransportSettings {
   sendgrid: SendgridSettings;
   mailersend: MailersendSettings;
   amazonSes: AmazonSesSettings;
-  mailkube: MailkubeSettings;
+  mailkube?: MailkubeSettings;
 }
 
 export interface MailgunSettings {

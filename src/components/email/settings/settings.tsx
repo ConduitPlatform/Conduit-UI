@@ -89,10 +89,13 @@ const FormSchema = z
         accessKeyId: z.string(),
         secretAccessKey: z.string(),
       }),
-      mailkube: z.object({
-        apiKey: z.string(),
-        userAgentSuffix: z.string().optional(),
-      }),
+      // Optional so the form still saves against a backend without the Mailkube transport.
+      mailkube: z
+        .object({
+          apiKey: z.string(),
+          userAgentSuffix: z.string().optional(),
+        })
+        .optional(),
     }),
   })
   .refine(

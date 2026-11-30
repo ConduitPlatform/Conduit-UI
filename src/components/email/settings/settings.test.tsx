@@ -67,6 +67,23 @@ describe('email settings', () => {
     vi.unstubAllGlobals();
   });
 
+  it('saves against a backend without Mailkube settings', async () => {
+    const { mailkube: _, ...transportSettings } = data.transportSettings;
+    render(
+      <Settings data={{ ...data, transport: 'smtp', transportSettings }} />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+
+    await waitFor(() => {
+      expect(api.patchEmailSettings).toHaveBeenCalledTimes(1);
+    });
+    const body = api.patchEmailSettings.mock.calls[0][0];
+    expect(body.transport).toBe('smtp');
+    expect(body.transportSettings).not.toHaveProperty('mailkube');
+  });
+
   it('submits a Mailkube API key', async () => {
     render(<Settings data={data} />);
 

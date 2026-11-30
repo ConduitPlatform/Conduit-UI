@@ -60,7 +60,7 @@ describe('email settings form', () => {
 
     fireEvent.change(field, { target: { value: 'mk_test' } });
 
-    expect(latestValues?.transportSettings.mailkube.apiKey).toBe('mk_test');
+    expect(latestValues?.transportSettings.mailkube?.apiKey).toBe('mk_test');
   });
 
   it('leaves the Mailkube key alone under another transport', () => {
@@ -71,6 +71,6 @@ describe('email settings form', () => {
     });
 
     expect(latestValues?.transportSettings.mandrill.apiKey).toBe('md_test');
-    expect(latestValues?.transportSettings.mailkube.apiKey).toBe('');
+    expect(latestValues?.transportSettings.mailkube?.apiKey).toBe('');
   });
 });
