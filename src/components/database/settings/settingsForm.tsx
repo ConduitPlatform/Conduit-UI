@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/select';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Switch } from '@/components/ui/switch';
+import { Input } from '@/components/ui/input';
 import { SettingsFormActions } from '@/components/settings/SettingsFormActions';
 import type { DatabaseRealtimeStatus } from '@/lib/models/database';
 
@@ -214,6 +215,80 @@ export const SettingsForm = ({
                   node. &apos;majority&apos; only returns data confirmed by a
                   majority of replicas, guaranteeing it won&apos;t be rolled
                   back.
+                </FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        </div>
+        <FormField
+          control={control}
+          name="viewCleanup.enabled"
+          render={({ field }) => (
+            <FormItem className="flex min-h-16 flex-row items-center justify-between rounded-lg border p-4">
+              <div className="space-y-1 pr-4">
+                <FormLabel htmlFor="view-cleanup-enabled" className="text-base">
+                  Authorization view cleanup
+                </FormLabel>
+                <FormDescription>
+                  Remove authorization views that have not been used for a
+                  while. The database module keeps every view in memory, so
+                  without cleanup its memory use grows with each user and scope
+                  that reads a protected schema. A removed view is rebuilt the
+                  next time it is needed.
+                </FormDescription>
+              </div>
+              <FormControl>
+                <Switch
+                  id="view-cleanup-enabled"
+                  disabled={!edit}
+                  checked={field.value}
+                  onCheckedChange={field.onChange}
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <div className={'grid grid-cols-3 gap-4'}>
+          <FormField
+            control={control}
+            name="viewCleanup.cronPattern"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Cleanup Schedule</FormLabel>
+                <FormControl>
+                  <Input placeholder="0 3 * * *" disabled={!edit} {...field} />
+                </FormControl>
+                <FormDescription>
+                  Cron pattern for the cleanup run, for example &apos;0 3 * *
+                  *&apos; for every day at 03:00. Cleanup does not run without
+                  one.
+                </FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={control}
+            name="viewCleanup.stalenessThresholdDays"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Remove After (days)</FormLabel>
+                <FormControl>
+                  <Input
+                    type="number"
+                    min={1}
+                    disabled={!edit}
+                    name={field.name}
+                    ref={field.ref}
+                    onBlur={field.onBlur}
+                    value={Number.isNaN(field.value) ? '' : field.value}
+                    onChange={e => field.onChange(e.target.valueAsNumber)}
+                  />
+                </FormControl>
+                <FormDescription>
+                  A view unused for this many days is removed on the next run.
                 </FormDescription>
                 <FormMessage />
               </FormItem>
