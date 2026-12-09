@@ -10,6 +10,8 @@ import { patchDatabaseSettings } from '@/lib/api/database';
 import { DatabaseSettingsSchema } from '@/components/database/settings/zod';
 import { useSettingsSave } from '@/lib/hooks/use-settings-save';
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 interface Props {
   data: DatabaseConfig;
   databaseType: string;
@@ -24,13 +26,33 @@ export const Settings = ({ data, databaseType, realtimeStatus }: Props) => {
     defaultValues: {
       ...data,
       realtime: { enabled: data.realtime?.enabled ?? false },
+      viewCleanup: {
+        enabled: data.viewCleanup?.enabled ?? false,
+        cronPattern: data.viewCleanup?.cronPattern ?? '',
+        stalenessThresholdDays: Math.max(
+          1,
+          Math.round(
+            (data.viewCleanup?.stalenessThresholdMs ?? 7 * DAY_MS) / DAY_MS
+          )
+        ),
+      },
     },
   });
   const { reset, control, handleSubmit } = form;
 
   const onSubmit = async (formData: z.infer<typeof DatabaseSettingsSchema>) => {
+    const { viewCleanup, ...rest } = formData;
     const result = await save({
-      action: () => patchDatabaseSettings(formData),
+      action: () =>
+        patchDatabaseSettings({
+          ...rest,
+          viewCleanup: {
+            ...data.viewCleanup,
+            enabled: viewCleanup.enabled,
+            cronPattern: viewCleanup.cronPattern,
+            stalenessThresholdMs: viewCleanup.stalenessThresholdDays * DAY_MS,
+          },
+        }),
     });
     if (result.ok) {
       setEdit(false);
@@ -44,7 +66,7 @@ export const Settings = ({ data, databaseType, realtimeStatus }: Props) => {
           <p className="text-2xl font-medium text-balance">Database Settings</p>
           <p className={'text-xs text-muted-foreground'}>
             {databaseType === 'MongoDB'
-              ? 'Configure live updates, replica set read preferences, write concern, and read concern.'
+              ? 'Configure live updates, replica set read preferences, write concern, read concern, and authorization view cleanup.'
               : 'Database replication settings for your deployment.'}
           </p>
         </div>

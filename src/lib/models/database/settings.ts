@@ -35,4 +35,11 @@ export type DatabaseConfig = {
   realtime?: {
     enabled: boolean;
   };
+  viewCleanup?: {
+    enabled: boolean;
+    stalenessThresholdMs: number;
+    cronPattern: string;
+    accessUpdateIntervalMs?: number;
+    batchSize?: number;
+  };
 };
