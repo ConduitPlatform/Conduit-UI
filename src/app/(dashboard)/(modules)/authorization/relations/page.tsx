@@ -6,7 +6,7 @@ import {
 } from '@/lib/api/authorization';
 
 export default async function RelationsPage() {
-  const { relations, count } = await getRelations();
+  const { relations, count } = await getRelations({ skip: 0, limit: 10 });
   const { resources } = await getResourceDefinitions({ skip: 0, limit: 1000 });
 
   const fetchRelations = async (
