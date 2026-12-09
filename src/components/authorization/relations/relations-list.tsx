@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -94,17 +94,41 @@ export default function RelationsList({
     [resources]
   );
 
-  // Filter relations based on search term and type filters
-  useEffect(() => {
-    fetchRelationsAction(1, {
+  const visiblePages = useMemo(() => {
+    const first = Math.max(1, Math.min(currentPage - 2, totalPages - 4));
+    const last = Math.min(totalPages, first + 4);
+    return Array.from({ length: last - first + 1 }, (_, i) => first + i);
+  }, [currentPage, totalPages]);
+
+  // Only the latest request may update the list, so a slow page cannot overwrite a newer one
+  const latestRequest = useRef(0);
+  const loadPage = (page: number) => {
+    const request = ++latestRequest.current;
+    fetchRelationsAction(page, {
       search: searchTerm,
       subjectType: subjectTypeFilter === 'any' ? undefined : subjectTypeFilter,
       resourceType: targetTypeFilter === 'any' ? undefined : targetTypeFilter,
-    }).then(data => {
-      setRelations(data.relations);
-      setCurrentPage(1);
-      setCount(data.count);
-    });
+    })
+      .then(data => {
+        if (request !== latestRequest.current) return;
+        setRelations(data.relations);
+        setCurrentPage(page);
+        setCount(data.count);
+      })
+      .catch(error => {
+        console.error('Failed to load relations:', error);
+      });
+  };
+
+  // Reload from the first page when the search term or type filters change.
+  // The first page is rendered by the server, so the initial mount does not refetch it.
+  const isFirstRender = useRef(true);
+  useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
+    }
+    loadPage(1);
   }, [searchTerm, subjectTypeFilter, targetTypeFilter]);
 
   // Handle deleting a relation
@@ -131,7 +155,8 @@ export default function RelationsList({
     setSearchTerm(undefined);
     setSubjectTypeFilter(undefined);
     setTargetTypeFilter(undefined);
-    setCurrentPage(1);
+    // With no filter set nothing changes, so the effect above would not reload
+    if (!searchTerm && !subjectTypeFilter && !targetTypeFilter) loadPage(1);
   };
 
   // Validate if the search term follows the tuple format or is part of it
@@ -348,28 +373,27 @@ export default function RelationsList({
           <CardFooter className="flex justify-between items-center border-t px-6 py-4">
             <div className="text-sm text-muted-foreground">
               Showing{' '}
-              {Math.min(
-                (currentPage - 1) * ITEMS_PER_PAGE + 1,
-                relations.length
-              )}{' '}
-              to {Math.min(currentPage * ITEMS_PER_PAGE, relations.length)} of{' '}
+              {relations.length === 0
+                ? 0
+                : (currentPage - 1) * ITEMS_PER_PAGE + 1}{' '}
+              to {(currentPage - 1) * ITEMS_PER_PAGE + relations.length} of{' '}
               {count} relations
             </div>
             <div className="flex items-center space-x-2">
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                onClick={() => loadPage(Math.max(currentPage - 1, 1))}
                 disabled={currentPage === 1}
               >
                 <ChevronLeft className="h-4 w-4" />
               </Button>
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
+              {visiblePages.map(page => (
                 <Button
                   key={page}
                   variant={currentPage === page ? 'default' : 'outline'}
                   size="sm"
-                  onClick={() => setCurrentPage(page)}
+                  onClick={() => loadPage(page)}
                   className="w-8 h-8 p-0"
                 >
                   {page}
@@ -378,9 +402,7 @@ export default function RelationsList({
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() =>
-                  setCurrentPage(prev => Math.min(prev + 1, totalPages))
-                }
+                onClick={() => loadPage(Math.min(currentPage + 1, totalPages))}
                 disabled={currentPage === totalPages}
               >
                 <ChevronRight className="h-4 w-4" />
