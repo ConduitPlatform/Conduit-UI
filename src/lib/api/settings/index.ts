@@ -1,6 +1,8 @@
 'use server';
 import { getApiClient } from '@/lib/api';
 import { AdminSettings, CoreSettings } from '@/lib/models/Settings';
+import { cookies } from 'next/headers';
+import { passwordChangeRequiredCookie } from '@/lib/admin-auth/password-change';
 
 export const getCoreSettings = async () => {
   const res = await (await getApiClient()).get('/config/core');
@@ -41,5 +43,8 @@ export const changePassword = async (
     oldPassword: oldPassword,
     newPassword: newPassword,
   });
+  const cookieStore = await cookies();
+  const activeEnv = cookieStore.get('activeEnv')?.value;
+  if (activeEnv) cookieStore.delete(passwordChangeRequiredCookie(activeEnv));
   return res.data;
 };

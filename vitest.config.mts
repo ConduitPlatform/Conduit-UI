@@ -29,6 +29,7 @@ export default defineConfig({
       'src/lib/models/logs-viewer/utils.test.ts',
       'src/lib/realtime/**/*.test.ts',
       'src/lib/event-relays/**/*.test.ts',
+      'src/lib/admin-auth/**/*.test.ts',
     ],
     css: false,
   },
