@@ -10,6 +10,7 @@ import { useToast } from '@/lib/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 import { adminLogin, loginSecondFactor } from '@/lib/api';
 import SelectField from '@/components/ui/form-inputs/SelectField';
+import { postLoginPath } from '@/lib/admin-auth/password-change';
 
 export function LoginForm({
   envs,
@@ -34,7 +35,7 @@ export function LoginForm({
       event.preventDefault();
       setIsLoading(true);
       adminLogin(username, password, environment)
-        .then(twoFaRequired => {
+        .then(({ twoFaRequired, passwordChangeRequired }) => {
           if (twoFaRequired) {
             toast({
               title: 'Two Factor Authentication Required',
@@ -48,7 +49,7 @@ export function LoginForm({
           toast({
             title: 'Hello there',
           });
-          router.replace('/');
+          router.replace(postLoginPath(passwordChangeRequired));
         })
         .catch(() => {
           toast({
@@ -66,12 +67,12 @@ export function LoginForm({
       event.preventDefault();
       setIsLoading(true);
       loginSecondFactor(code, environment)
-        .then(() => {
+        .then(({ passwordChangeRequired }) => {
           setIsLoading(false);
           toast({
             title: 'Hello there',
           });
-          router.replace('/');
+          router.replace(postLoginPath(passwordChangeRequired));
         })
         .catch(() => {
           toast({

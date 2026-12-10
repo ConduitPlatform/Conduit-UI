@@ -3,6 +3,11 @@ import axios from 'axios';
 import { cookies } from 'next/headers';
 import { _getEnv } from '@/lib/logic/EnvManager';
 import { redirect, RedirectType } from 'next/navigation';
+import {
+  CHANGE_PASSWORD_PATH,
+  isPasswordChangeRequiredError,
+  PASSWORD_CHANGE_REQUIRED_PARAM,
+} from '@/lib/admin-auth/password-change';
 
 export const getApiClient = async (env?: string) => {
   const envCookie = (await cookies()).get('activeEnv');
@@ -49,6 +54,12 @@ export const getApiClient = async (env?: string) => {
 
       if (response?.status === 401 && !isAuthAttempt && hasSessionCookie) {
         redirect('/login?session-timeout=true', RedirectType.replace);
+      }
+      if (hasSessionCookie && isPasswordChangeRequiredError(error)) {
+        redirect(
+          `${CHANGE_PASSWORD_PATH}?${PASSWORD_CHANGE_REQUIRED_PARAM}=true`,
+          RedirectType.replace
+        );
       }
       if (error.response) {
         console.error(
