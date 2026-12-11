@@ -22,4 +22,7 @@ export type ListTokensResponse = {
 export type CreateTokenRequest = {
   name: string;
   expiresInDays?: number;
+  password: string;
+  /** Current authenticator code, required when the admin has 2FA enabled. */
+  code?: string;
 };

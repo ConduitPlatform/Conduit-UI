@@ -588,3 +588,62 @@ describe('Session mode', () => {
     }
   });
 });
+
+describe('User data and OAuth settings', () => {
+  const withNewKeys = () =>
+    ({
+      ...(configWith(undefined) as unknown as Record<string, unknown>),
+      userData: { protectedFields: ['role', 'plan'] },
+      oAuth: { stateBinding: 'auto' },
+    }) as unknown as AuthenticationConfig;
+
+  it('renders the protected fields and the state binding', () => {
+    render(<AuthenticationSettings data={withNewKeys()} />);
+    open(/User data & OAuth settings/);
+    expect(screen.getByText('Protected user fields')).toBeInTheDocument();
+    expect(screen.getByText('role')).toBeInTheDocument();
+    expect(screen.getByText('plan')).toBeInTheDocument();
+    expect(
+      screen.getByRole('combobox', { name: 'OAuth state binding' })
+    ).toHaveTextContent('Auto');
+    expect(screen.getByText(/credentials: 'include'/)).toBeInTheDocument();
+  });
+
+  it('saves edited values and keeps the untouched ones', async () => {
+    render(<AuthenticationSettings data={withNewKeys()} />);
+    open(/User data & OAuth settings/);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    pick(
+      screen.getByRole('combobox', { name: 'OAuth state binding' }),
+      'Required'
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Remove role' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await waitFor(() =>
+      expect(api.updateAuthenticationSettings).toHaveBeenCalledTimes(1)
+    );
+    expect(api.updateAuthenticationSettings).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userData: { protectedFields: ['plan'] },
+        oAuth: { stateBinding: 'required' },
+      })
+    );
+  });
+
+  it('shows nothing and sends no new keys to a backend that predates them', async () => {
+    render(<AuthenticationSettings data={configWith(undefined)} />);
+    expect(
+      screen.queryByRole('button', { name: /User data & OAuth settings/ })
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await waitFor(() =>
+      expect(api.updateAuthenticationSettings).toHaveBeenCalledTimes(1)
+    );
+    const [body] = api.updateAuthenticationSettings.mock.calls[0] as [
+      Record<string, unknown>,
+    ];
+    expect(body).not.toHaveProperty('userData');
+    expect(body).not.toHaveProperty('oAuth');
+  });
+});

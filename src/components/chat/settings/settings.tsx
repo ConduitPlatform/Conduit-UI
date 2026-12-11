@@ -29,6 +29,7 @@ const FormSchema = z.object({
   allowMessageEdit: z.boolean(),
   deleteEmptyRooms: z.boolean(),
   auditMode: z.boolean(),
+  publicUserFields: z.array(z.string()),
   explicit_room_joins: z.object({
     enabled: z.boolean(),
     send_email: z.boolean(),
@@ -66,6 +67,7 @@ export const Settings = ({
     resolver: rhfZodResolver(FormSchema),
     defaultValues: {
       ...data,
+      publicUserFields: data.publicUserFields ?? ['username'],
       explicit_room_joins: {
         ...data.explicit_room_joins,
         redirect: {

@@ -1,6 +1,7 @@
 import { StorageSettings } from '@/lib/models/storage';
 import {
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -470,6 +471,129 @@ export const SettingsForm = ({
               />
             </>
           )}
+        </div>
+        <div className={'flex flex-col gap-4 border-t pt-4'}>
+          <div className="space-y-1">
+            <p className="text-base font-medium">File access</p>
+            <p className="text-xs text-muted-foreground">
+              Ownership and read access apply when authorization is disabled.
+            </p>
+          </div>
+          <div className={'grid grid-cols-3 gap-4 items-start'}>
+            <FormField
+              control={control}
+              name="enforceFileOwnership"
+              render={({ field }) => (
+                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
+                  <FormLabel className="text-base">
+                    Enforce File Ownership
+                    <p className={'text-xs text-muted-foreground'}>
+                      Restrict updates and deletes of owned private files to
+                      their owner
+                    </p>
+                  </FormLabel>
+                  <FormControl>
+                    <Switch
+                      disabled={!edit}
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
+                  </FormControl>
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={control}
+              name="privateFileReadAccess"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Private File Read Access</FormLabel>
+                  <Select
+                    onValueChange={field.onChange}
+                    value={field.value}
+                    disabled={!edit}
+                  >
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select read access" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="authenticated">
+                        Any authenticated user
+                      </SelectItem>
+                      <SelectItem value="owner">Owner only</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <FormDescription>
+                    Who can read private files that belong to a user. Files
+                    without a user are never readable by clients.
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={control}
+              name="legacyUnownedFileAccess"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Legacy File Access</FormLabel>
+                  <Select
+                    onValueChange={field.onChange}
+                    value={field.value}
+                    disabled={!edit}
+                  >
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select legacy access" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="authenticated">
+                        Any authenticated user
+                      </SelectItem>
+                      <SelectItem value="deny">No client access</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <FormDescription>
+                    Read access to private files created before ownership was
+                    recorded. These files are read-only for clients.
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </div>
+        </div>
+        <div className={'grid grid-cols-3 gap-4 items-start border-t pt-4'}>
+          <FormField
+            control={control}
+            name="maxFileSizeMb"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Max File Size (MB)</FormLabel>
+                <FormControl>
+                  <Input
+                    type="number"
+                    min={0}
+                    step="any"
+                    disabled={!edit}
+                    name={field.name}
+                    ref={field.ref}
+                    onBlur={field.onBlur}
+                    value={Number.isNaN(field.value) ? '' : field.value}
+                    onChange={e => field.onChange(e.target.valueAsNumber)}
+                  />
+                </FormControl>
+                <FormDescription>
+                  Use 0 for no limit. With a limit, cloud upload URLs require a
+                  declared file size.
+                </FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
         </div>
       </div>
       <SettingsFormActions

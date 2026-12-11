@@ -25,6 +25,7 @@ import {
 import { User } from '@/lib/models/User';
 import { useAlerts } from '@/components/providers/AlertProvider';
 import { changePassword } from '@/lib/api/settings';
+import { reauthErrorMessage } from '@/lib/logic/api-error';
 import { LucideX } from 'lucide-react';
 import { ErrorPre } from '@/components/ui/error-pre';
 
@@ -99,7 +100,8 @@ export const NewPasswordSheet = ({
 
   function onSubmit(data: z.infer<typeof FormSchema>) {
     changePassword(data.oldPassword, data.newPassword)
-      .then(res => {
+      .then(result => {
+        if (!result.ok) throw new Error(reauthErrorMessage(result));
         toast({
           title: 'Password',
           description: (

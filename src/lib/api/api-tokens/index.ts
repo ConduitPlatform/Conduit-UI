@@ -1,6 +1,7 @@
 'use server';
 
 import { getApiClient } from '@/lib/api';
+import { type ActionResult, runAction } from '@/lib/api/action-result';
 import {
   ApiToken,
   CreateTokenRequest,
@@ -14,11 +15,15 @@ export const getApiTokens = async () => {
     .then(res => res.data);
 };
 
-export const createApiToken = async (data: CreateTokenRequest) => {
-  return await (await getApiClient())
-    .post<CreateTokenResponse>('/api-tokens', data)
-    .then(res => res.data);
-};
+export const createApiToken = async (
+  data: CreateTokenRequest
+): Promise<ActionResult<CreateTokenResponse>> =>
+  runAction(async () => {
+    const res = await (
+      await getApiClient()
+    ).post<CreateTokenResponse>('/api-tokens', data);
+    return res.data;
+  });
 
 export const revokeApiToken = async (id: string) => {
   return await (await getApiClient())

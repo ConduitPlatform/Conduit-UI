@@ -18,6 +18,7 @@ import { useToast } from '@/lib/hooks/use-toast';
 import { rhfZodResolver } from '@/lib/zod-form';
 import { adminLogout } from '@/lib/api';
 import { changePassword } from '@/lib/api/settings';
+import { reauthErrorMessage } from '@/lib/logic/api-error';
 import { validatePasswordChange } from '@/lib/admin-auth/password-change';
 
 const FormSchema = z
@@ -67,18 +68,22 @@ export function ChangePasswordForm() {
   const { isSubmitting, isSubmitSuccessful, errors } = formState;
   const busy = isSubmitting || isSubmitSuccessful;
 
-  const onSubmit = (data: FormValues) =>
-    changePassword(data.oldPassword, data.newPassword)
-      .then(() => {
-        toast({ title: 'Password changed' });
-        router.replace('/');
-      })
-      .catch(() => {
-        setError('root', {
-          message:
-            'Could not change the password. Check your current password and try again.',
-        });
+  const onSubmit = async (data: FormValues) => {
+    try {
+      const result = await changePassword(data.oldPassword, data.newPassword);
+      if (!result.ok) {
+        setError('root', { message: reauthErrorMessage(result) });
+        return;
+      }
+      toast({ title: 'Password changed' });
+      router.replace('/');
+    } catch {
+      setError('root', {
+        message:
+          'Could not change the password. Check your current password and try again.',
       });
+    }
+  };
 
   const onSignOut = async () => {
     await adminLogout();
