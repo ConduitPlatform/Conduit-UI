@@ -28,7 +28,6 @@ export const Settings = ({ data, databaseType, realtimeStatus }: Props) => {
       realtime: { enabled: data.realtime?.enabled ?? false },
       cms: {
         maxPageSize: data.cms?.maxPageSize ?? 100,
-        populatableModuleSchemas: data.cms?.populatableModuleSchemas ?? [],
       },
       viewCleanup: {
         enabled: data.viewCleanup?.enabled ?? false,

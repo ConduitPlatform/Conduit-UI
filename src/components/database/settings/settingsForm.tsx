@@ -16,7 +16,6 @@ import {
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Switch } from '@/components/ui/switch';
 import { Input } from '@/components/ui/input';
-import { UrlTagInput } from '@/components/ui/form-inputs/TagInputField';
 import { SettingsFormActions } from '@/components/settings/SettingsFormActions';
 import type { DatabaseRealtimeStatus } from '@/lib/models/database';
 
@@ -102,15 +101,6 @@ export const SettingsForm = ({
             </FormItem>
           )}
         />
-        <div className={'col-span-2'}>
-          <UrlTagInput
-            name="cms.populatableModuleSchemas"
-            label="Populatable module schemas"
-            description="Module-owned schemas (e.g. User) that client reads may populate. Empty allows none."
-            placeholder="Type a schema name and press Enter or Space..."
-            disabled={!edit}
-          />
-        </div>
       </div>
     </div>
   );

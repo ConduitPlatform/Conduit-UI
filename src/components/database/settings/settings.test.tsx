@@ -28,7 +28,7 @@ const config = (overrides: Partial<DatabaseConfig> = {}): DatabaseConfig => ({
     stalenessThresholdMs: 3 * 86400000,
     batchSize: 50,
   },
-  cms: { maxPageSize: 100, populatableModuleSchemas: ['User'] },
+  cms: { maxPageSize: 100 },
   ...overrides,
 });
 
@@ -56,11 +56,9 @@ const submit = () =>
   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
 
 describe('Database CMS settings', () => {
-  it('renders the max page size and the populatable schemas', () => {
+  it('renders the max page size', () => {
     render(<Settings data={config()} databaseType="MongoDB" />);
     expect(screen.getByLabelText('Max Page Size')).toHaveValue(100);
-    expect(screen.getByText('Populatable module schemas')).toBeInTheDocument();
-    expect(screen.getByText('User')).toBeInTheDocument();
   });
 
   it('saves edited cms values and keeps the rest of the view cleanup config', async () => {
@@ -75,7 +73,7 @@ describe('Database CMS settings', () => {
     );
     expect(api.patchDatabaseSettings).toHaveBeenCalledWith(
       expect.objectContaining({
-        cms: { maxPageSize: 25, populatableModuleSchemas: ['User'] },
+        cms: { maxPageSize: 25 },
         viewCleanup: expect.objectContaining({ batchSize: 50 }),
       })
     );
@@ -93,7 +91,7 @@ describe('Database CMS settings', () => {
     );
     expect(api.patchDatabaseSettings).toHaveBeenCalledWith(
       expect.objectContaining({
-        cms: { maxPageSize: 100, populatableModuleSchemas: [] },
+        cms: { maxPageSize: 100 },
       })
     );
   });
