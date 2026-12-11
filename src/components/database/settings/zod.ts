@@ -27,9 +27,8 @@ export const DatabaseSettingsSchema = z.object({
         .number({ message: 'Enter a number of documents' })
         .int('Enter a whole number of documents')
         .min(1, 'Must be at least 1 document'),
-      populatableModuleSchemas: z.array(z.string()),
     })
-    .default({ maxPageSize: 100, populatableModuleSchemas: [] }),
+    .default({ maxPageSize: 100 }),
   viewCleanup: z
     .object({
       enabled: z.boolean(),

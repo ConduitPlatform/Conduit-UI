@@ -37,7 +37,6 @@ export type DatabaseConfig = {
   };
   cms?: {
     maxPageSize: number;
-    populatableModuleSchemas: string[];
   };
   viewCleanup?: {
     enabled: boolean;
