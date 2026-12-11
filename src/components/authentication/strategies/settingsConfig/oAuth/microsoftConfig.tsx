@@ -15,6 +15,7 @@ type authStrategyFormType = z.infer<typeof authStrategySchema>;
 const authStrategySchema = oauthDefaultConfig.merge(
   z.object({
     tenantId: z.string().default(''),
+    trustEmail: z.boolean().optional(),
   })
 );
 
@@ -49,6 +50,15 @@ export const MicrosoftConfigForm: React.FC<
           <div className={'flex flex-row gap-x-1 items-center'}>
             <InputField fieldName={'tenantId'} label={'Tenant ID'} />
           </div>
+          {data?.trustEmail !== undefined && (
+            <div className={'flex flex-col gap-1'}>
+              <SwitchField fieldName={'trustEmail'} label={'Trust email'} />
+              <p className={'text-xs text-muted-foreground'}>
+                Match existing accounts by Microsoft email. Always on when a
+                tenant ID is set.
+              </p>
+            </div>
+          )}
           <div className={'flex flex-row gap-x-1 items-center'}>
             <InputField fieldName={'redirect_uri'} label={'Redirect URI'} />
           </div>

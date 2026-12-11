@@ -35,6 +35,10 @@ export type DatabaseConfig = {
   realtime?: {
     enabled: boolean;
   };
+  cms?: {
+    maxPageSize: number;
+    populatableModuleSchemas: string[];
+  };
   viewCleanup?: {
     enabled: boolean;
     stalenessThresholdMs: number;

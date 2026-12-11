@@ -16,6 +16,13 @@ export const BaseSchema = z.object({
   }),
   defaultContainer: z.string().min(1),
   allowContainerCreation: z.boolean(),
+  enforceFileOwnership: z.boolean(),
+  legacyUnownedFileAccess: z.enum(['authenticated', 'deny']),
+  privateFileReadAccess: z.enum(['owner', 'authenticated']),
+  // The form edits the size in MB; the save converts it back to bytes.
+  maxFileSizeMb: z
+    .number({ message: 'Enter a size in MB' })
+    .min(0, 'Must be 0 or more'),
 });
 
 const GoogleSchema = z.object({

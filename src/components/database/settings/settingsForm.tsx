@@ -16,6 +16,7 @@ import {
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Switch } from '@/components/ui/switch';
 import { Input } from '@/components/ui/input';
+import { UrlTagInput } from '@/components/ui/form-inputs/TagInputField';
 import { SettingsFormActions } from '@/components/settings/SettingsFormActions';
 import type { DatabaseRealtimeStatus } from '@/lib/models/database';
 
@@ -67,15 +68,80 @@ export const SettingsForm = ({
   databaseType,
   realtimeStatus,
 }: Props) => {
+  const cmsSection = (
+    <div className={'flex flex-col gap-4'}>
+      <div className="space-y-1">
+        <p className="text-base font-medium">Client reads</p>
+        <p className="text-xs text-muted-foreground">
+          Limits for client-facing CMS and custom endpoint reads.
+        </p>
+      </div>
+      <div className={'grid grid-cols-3 gap-4'}>
+        <FormField
+          control={control}
+          name="cms.maxPageSize"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Max Page Size</FormLabel>
+              <FormControl>
+                <Input
+                  type="number"
+                  min={1}
+                  disabled={!edit}
+                  name={field.name}
+                  ref={field.ref}
+                  onBlur={field.onBlur}
+                  value={Number.isNaN(field.value) ? '' : field.value}
+                  onChange={e => field.onChange(e.target.valueAsNumber)}
+                />
+              </FormControl>
+              <FormDescription>
+                Maximum number of documents returned per page.
+              </FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <div className={'col-span-2'}>
+          <UrlTagInput
+            name="cms.populatableModuleSchemas"
+            label="Populatable module schemas"
+            description="Module-owned schemas (e.g. User) that client reads may populate. Empty allows none."
+            placeholder="Type a schema name and press Enter or Space..."
+            disabled={!edit}
+          />
+        </div>
+      </div>
+    </div>
+  );
+
+  const actions = (
+    <SettingsFormActions
+      edit={edit}
+      isSaving={isSaving}
+      onEdit={() => setEdit(true)}
+      onCancel={() => {
+        reset();
+        setEdit(false);
+      }}
+    />
+  );
+
   if (databaseType !== 'MongoDB') {
     return (
-      <Alert>
-        <AlertDescription>
-          Live updates and replica set read preferences are only available for
-          MongoDB deployments. Your current database type is{' '}
-          <span className="font-medium">{databaseType}</span>.
-        </AlertDescription>
-      </Alert>
+      <>
+        <div className={'flex flex-col gap-6'}>
+          <Alert>
+            <AlertDescription>
+              Live updates and replica set read preferences are only available
+              for MongoDB deployments. Your current database type is{' '}
+              <span className="font-medium">{databaseType}</span>.
+            </AlertDescription>
+          </Alert>
+          {cmsSection}
+        </div>
+        {actions}
+      </>
     );
   }
 
@@ -295,16 +361,9 @@ export const SettingsForm = ({
             )}
           />
         </div>
+        {cmsSection}
       </div>
-      <SettingsFormActions
-        edit={edit}
-        isSaving={isSaving}
-        onEdit={() => setEdit(true)}
-        onCancel={() => {
-          reset();
-          setEdit(false);
-        }}
-      />
+      {actions}
     </>
   );
 };

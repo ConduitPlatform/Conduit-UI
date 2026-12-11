@@ -133,6 +133,12 @@ const teamsSchema = z.object({
     .optional(),
 });
 
+const OAUTH_STATE_BINDING_OPTIONS = [
+  { label: 'Auto', value: 'auto' },
+  { label: 'Required', value: 'required' },
+  { label: 'Off', value: 'off' },
+];
+
 const domainTagSchema = z
   .string()
   .min(1)
@@ -191,6 +197,11 @@ const FormSchema = z
       enabled: z.boolean().default(false),
     }),
     emailRestrictions: emailRestrictionsSchema,
+    // No defaults, so configs without these keys are saved without them.
+    userData: z.object({ protectedFields: z.array(z.string()) }).optional(),
+    oAuth: z
+      .object({ stateBinding: z.enum(['auto', 'required', 'off']) })
+      .optional(),
     teams: teamsSchema,
     clients: clientsSchema,
     accessTokens: accessTokenSchema,
@@ -226,6 +237,8 @@ export const AuthenticationSettings = ({ data }: Props) => {
     data.accessTokens?.strictRevocation !== undefined;
   const supportsExtendable = data.refreshTokens?.extendable !== undefined;
   const supportsMaxLifetime = data.refreshTokens?.maxLifetime !== undefined;
+  const supportsProtectedFields = data.userData?.protectedFields !== undefined;
+  const supportsStateBinding = data.oAuth?.stateBinding !== undefined;
   const [savedMode, setSavedMode] = useState<'session' | 'jwt'>(
     data.accessTokens?.mode ?? 'session'
   );
@@ -918,6 +931,49 @@ export const AuthenticationSettings = ({ data }: Props) => {
                 </div>
               </CollapsibleContent>
             </Collapsible>
+            {(supportsProtectedFields || supportsStateBinding) && (
+              <Collapsible
+                key={`user-data-oauth-settings`}
+                className="border rounded-md overflow-hidden mb-4"
+              >
+                <div className="flex items-center justify-between p-3 bg-muted/30">
+                  <div className="flex items-center space-x-2 grow">
+                    <CollapsibleTrigger className="flex items-center space-x-2 grow text-left">
+                      <ChevronDown className="h-4 w-4 shrink-0 transition-transform ui-open:rotate-180" />
+                      <span className="font-medium truncate text-xl">
+                        User data & OAuth settings
+                      </span>
+                    </CollapsibleTrigger>
+                  </div>
+                </div>
+                <CollapsibleContent className={'p-4 space-y-4'}>
+                  {supportsProtectedFields && (
+                    <UrlTagInput
+                      name="userData.protectedFields"
+                      label="Protected user fields"
+                      description="User fields clients can't set at registration or profile update."
+                      placeholder="Type a field name and press Enter or Space..."
+                      disabled={!edit}
+                    />
+                  )}
+                  {supportsStateBinding && (
+                    <div className={'flex flex-col gap-2'}>
+                      <SelectField
+                        label={'OAuth state binding'}
+                        fieldName={'oAuth.stateBinding'}
+                        options={OAUTH_STATE_BINDING_OPTIONS}
+                        disabled={!edit}
+                      />
+                      <p className={'text-xs text-muted-foreground'}>
+                        Binds browser OAuth flows to a short-lived cookie. Auto
+                        binds when tokens are delivered as cookies. Apps using
+                        fetch need credentials: &apos;include&apos;.
+                      </p>
+                    </div>
+                  )}
+                </CollapsibleContent>
+              </Collapsible>
+            )}
             <Collapsible
               key={`captcha-settings`}
               className="border rounded-md overflow-hidden mb-4"

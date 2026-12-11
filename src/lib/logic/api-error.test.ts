@@ -5,6 +5,7 @@ import {
   formatEmailTemplatesApiError,
   isAxiosNotFoundError,
   isNextNavigationError,
+  reauthErrorMessage,
   withAdminApiError,
 } from '@/lib/logic/api-error';
 
@@ -141,5 +142,38 @@ describe('withAdminApiError', () => {
         throw axiosLike;
       })
     ).rejects.toBeInstanceOf(Error);
+  });
+});
+
+describe('reauthErrorMessage', () => {
+  const failure = (code: string, message = 'raw', status?: number) => ({
+    ok: false as const,
+    code,
+    message,
+    status,
+  });
+
+  it.each([
+    ['ADMIN_REAUTH_FAILED', /password or authenticator code is incorrect/],
+    [
+      'ADMIN_REAUTH_NOT_ALLOWED_FOR_API_TOKEN',
+      /cannot be performed with an API token/,
+    ],
+    ['ADMIN_LOGIN_THROTTLED', /Too many failed attempts/],
+    ['API_TOKEN_EXPIRY_TOO_LONG', /between 1 and 365 days/],
+  ])('maps %s', (code, message) => {
+    expect(reauthErrorMessage(failure(code))).toMatch(message);
+  });
+
+  it('maps HTTP 429 without a known code to the throttle message', () => {
+    expect(
+      reauthErrorMessage(failure('RESOURCE_EXHAUSTED', 'slow down', 429))
+    ).toMatch(/Too many failed attempts/);
+  });
+
+  it('falls back to the API message', () => {
+    expect(reauthErrorMessage(failure('BAD_REQUEST', 'bad input', 400))).toBe(
+      'bad input'
+    );
   });
 });

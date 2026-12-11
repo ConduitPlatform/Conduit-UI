@@ -1,3 +1,5 @@
+import type { ActionFailure } from '@/lib/api/action-result';
+
 type AxiosResponseBody =
   | { message?: string; error?: string; name?: string }
   | string;
@@ -130,6 +132,26 @@ export function formatAdminApiError(err: unknown): string {
     return err.message ?? 'Request failed';
   }
   return err instanceof Error ? err.message : 'Request failed';
+}
+
+const REAUTH_ERROR_MESSAGES: Record<string, string> = {
+  ADMIN_REAUTH_FAILED: 'The password or authenticator code is incorrect.',
+  ADMIN_REAUTH_NOT_ALLOWED_FOR_API_TOKEN:
+    'This action cannot be performed with an API token. Sign in with your password to continue.',
+  ADMIN_LOGIN_THROTTLED:
+    'Too many failed attempts. Please wait a few minutes and try again.',
+  API_TOKEN_EXPIRY_TOO_LONG: 'The expiration must be between 1 and 365 days.',
+};
+
+/** User-facing message for a failed re-authentication, falling back to the API message. */
+export function reauthErrorMessage({
+  code,
+  status,
+  message,
+}: ActionFailure): string {
+  if (REAUTH_ERROR_MESSAGES[code]) return REAUTH_ERROR_MESSAGES[code];
+  if (status === 429) return REAUTH_ERROR_MESSAGES.ADMIN_LOGIN_THROTTLED;
+  return message;
 }
 
 export async function withAdminApiError<T>(fn: () => Promise<T>): Promise<T> {

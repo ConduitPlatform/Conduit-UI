@@ -13,9 +13,10 @@ import moment from 'moment';
 
 interface ApiTokensPageProps {
   initialTokens: ApiToken[];
+  hasTwoFa: boolean;
 }
 
-export function ApiTokensPage({ initialTokens }: ApiTokensPageProps) {
+export function ApiTokensPage({ initialTokens, hasTwoFa }: ApiTokensPageProps) {
   const router = useRouter();
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [createdToken, setCreatedToken] = useState<CreateTokenResponse | null>(
@@ -115,6 +116,7 @@ export function ApiTokensPage({ initialTokens }: ApiTokensPageProps) {
         open={createDialogOpen}
         onOpenChange={setCreateDialogOpen}
         onSuccess={handleTokenCreated}
+        hasTwoFa={hasTwoFa}
       />
 
       <TokenCreatedDialog

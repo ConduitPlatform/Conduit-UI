@@ -51,4 +51,10 @@ export type BaseAuthenticationSettings = {
     enabled: boolean;
   };
   emailRestrictions?: EmailRestrictions;
+  userData?: {
+    protectedFields: string[];
+  };
+  oAuth?: {
+    stateBinding: 'auto' | 'required' | 'off';
+  };
 };

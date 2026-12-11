@@ -19,6 +19,9 @@ import {
   PatchSettingsResult,
 } from '@/lib/api/modules/patch-settings-options';
 
+const BYTES_PER_MB = 1024 * 1024;
+const DEFAULT_MAX_FILE_SIZE_BYTES = 50 * BYTES_PER_MB;
+
 interface Props {
   data: StorageSettings;
   authzAvailable: boolean;
@@ -36,7 +39,14 @@ export const Settings = ({ data, authzAvailable }: Props) => {
   const { save, isSaving } = useSettingsSave('Storage');
   const form = useForm<z.infer<typeof FormSchema>>({
     resolver: rhfZodResolver(FormSchema),
-    defaultValues: data,
+    defaultValues: {
+      ...data,
+      enforceFileOwnership: data.enforceFileOwnership ?? true,
+      legacyUnownedFileAccess: data.legacyUnownedFileAccess ?? 'authenticated',
+      privateFileReadAccess: data.privateFileReadAccess ?? 'authenticated',
+      maxFileSizeMb:
+        (data.maxFileSize ?? DEFAULT_MAX_FILE_SIZE_BYTES) / BYTES_PER_MB,
+    },
   });
   const { setValue, reset, control, handleSubmit, watch } = form;
 
@@ -47,8 +57,13 @@ export const Settings = ({ data, authzAvailable }: Props) => {
   }, [data]);
 
   const onSubmit = async (formData: z.infer<typeof FormSchema>) => {
+    const { maxFileSizeMb, ...rest } = formData;
     const result = await save({
-      action: () => patchStorageSettings(formData),
+      action: () =>
+        patchStorageSettings({
+          ...rest,
+          maxFileSize: Math.round(maxFileSizeMb * BYTES_PER_MB),
+        }),
     });
     if (result.ok) {
       setEdit(false);

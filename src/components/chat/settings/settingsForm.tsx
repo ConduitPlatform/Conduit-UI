@@ -8,6 +8,7 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
+import { UrlTagInput } from '@/components/ui/form-inputs/TagInputField';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { cn } from '@/lib/utils';
 
@@ -181,6 +182,16 @@ export const SettingsForm = ({
               )}
             />
           </>
+        </div>
+        <div className="flex flex-col gap-4 border-t pt-4">
+          <h3 className="text-lg font-medium">User Data</h3>
+          <UrlTagInput
+            name="publicUserFields"
+            label="Public user fields"
+            description="User fields, besides _id, returned when users are populated in chat responses."
+            placeholder="Type a field name and press Enter or Space..."
+            disabled={!edit}
+          />
         </div>
         <div className="flex flex-col gap-4 border-t pt-4">
           <h3

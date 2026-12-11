@@ -4,6 +4,7 @@ export type ChatSettings = {
   allowMessageEdit: boolean;
   deleteEmptyRooms: boolean;
   auditMode: boolean;
+  publicUserFields?: string[];
   explicit_room_joins: {
     enabled: boolean;
     send_email: boolean;

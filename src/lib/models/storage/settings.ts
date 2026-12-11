@@ -12,6 +12,11 @@ export type StorageSettings = {
   aliyun: Aliyun;
   local: LocalSettings;
   suffixOnNameConflict?: boolean;
+  enforceFileOwnership?: boolean;
+  legacyUnownedFileAccess?: 'authenticated' | 'deny';
+  privateFileReadAccess?: 'owner' | 'authenticated';
+  /** In bytes. */
+  maxFileSize?: number;
 };
 
 type AuthorizationProps = {

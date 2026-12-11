@@ -21,16 +21,21 @@ import {
 } from '@/components/ui/dialog';
 import { useToast } from '@/lib/hooks/use-toast';
 import { createApiToken } from '@/lib/api/api-tokens';
+import {
+  ReauthFields,
+  isReauthComplete,
+} from '@/components/settings/ReauthFields';
+import { reauthErrorMessage } from '@/lib/logic/api-error';
 import { CreateTokenResponse } from '@/lib/models/api-tokens';
 
 interface CreateTokenDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSuccess: (token: CreateTokenResponse) => void;
+  hasTwoFa: boolean;
 }
 
 const EXPIRATION_OPTIONS = [
-  { label: 'Never', value: 'never' },
   { label: '7 days', value: '7' },
   { label: '30 days', value: '30' },
   { label: '90 days', value: '90' },
@@ -41,28 +46,55 @@ export function CreateTokenDialog({
   open,
   onOpenChange,
   onSuccess,
+  hasTwoFa,
 }: CreateTokenDialogProps) {
   const [loading, setLoading] = useState(false);
   const [name, setName] = useState('');
-  const [expiration, setExpiration] = useState('never');
+  const [expiration, setExpiration] = useState('90');
+  const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
   const { toast } = useToast();
+
+  const reset = () => {
+    setName('');
+    setExpiration('90');
+    setPassword('');
+    setCode('');
+  };
+
+  const handleOpenChange = (next: boolean) => {
+    if (!next) reset();
+    onOpenChange(next);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
 
     try {
-      const expiresInDays =
-        expiration === 'never' ? undefined : parseInt(expiration, 10);
-      const token = await createApiToken({ name, expiresInDays });
+      const result = await createApiToken({
+        name,
+        expiresInDays: parseInt(expiration, 10),
+        password,
+        ...(hasTwoFa ? { code } : {}),
+      });
+      if (!result.ok) {
+        toast({
+          title: 'Error',
+          description: reauthErrorMessage(result),
+          variant: 'destructive',
+        });
+        setCode('');
+        return;
+      }
       toast({
         title: 'Token created',
         description: 'Your API token has been created successfully.',
       });
-      setName('');
-      setExpiration('never');
-      onSuccess(token);
+      reset();
+      onSuccess(result.data);
     } catch (error) {
+      setCode('');
       toast({
         title: 'Error',
         description: 'Failed to create API token',
@@ -74,7 +106,7 @@ export function CreateTokenDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
           <DialogTitle>Create API Token</DialogTitle>
@@ -111,15 +143,30 @@ export function CreateTokenDialog({
             </Select>
           </div>
 
+          <ReauthFields
+            hasTwoFa={hasTwoFa}
+            password={password}
+            code={code}
+            onPasswordChange={setPassword}
+            onCodeChange={setCode}
+          />
+
           <DialogFooter>
             <Button
               type="button"
               variant="outline"
-              onClick={() => onOpenChange(false)}
+              onClick={() => handleOpenChange(false)}
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={loading || !name.trim()}>
+            <Button
+              type="submit"
+              disabled={
+                loading ||
+                !name.trim() ||
+                !isReauthComplete(password, code, hasTwoFa)
+              }
+            >
               {loading ? 'Creating...' : 'Create Token'}
             </Button>
           </DialogFooter>
