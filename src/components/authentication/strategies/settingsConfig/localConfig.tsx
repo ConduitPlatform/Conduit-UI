@@ -20,6 +20,7 @@ const authStrategySchema = z.object({
     method: z.string().default(''),
     redirect_uri: z.string().default(''),
     resend_threshold: z.number().int().min(0).default(60000),
+    login_on_verify: z.boolean().default(false),
   }),
   forgot_password_redirect_uri: z.string().default(''),
   username_auth_enabled: z.boolean().default(false),
@@ -65,6 +66,12 @@ export const LocalConfigForm: React.FC<
                   'Specify if the user will receive a link or a code to verify their email'
                 }
               />
+              {form.watch('verification.method') === 'code' && (
+                <SwitchField
+                  fieldName={'verification.login_on_verify'}
+                  label={'Sign the user in after a valid code'}
+                />
+              )}
               <InputField
                 fieldName={'verification.redirect_uri'}
                 label={'Verification redirect URI'}
