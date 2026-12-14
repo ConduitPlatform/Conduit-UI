@@ -127,6 +127,14 @@ export const SettingsForm = ({
                           form.watch('transport') !== 'amazonSes' && <Cog />}
                       </div>
                     </SelectItem>
+                    <SelectItem value={'mailkube'}>
+                      <div className={'flex items-center gap-2'}>
+                        Mailkube{' '}
+                        {data.transportSettings.mailkube &&
+                          data.transportSettings.mailkube.apiKey &&
+                          form.watch('transport') !== 'mailkube' && <Cog />}
+                      </div>
+                    </SelectItem>
                   </SelectContent>
                 </Select>
                 <FormMessage />
@@ -633,6 +641,27 @@ export const SettingsForm = ({
                 )}
               />
             </>
+          )}
+          {form.watch('transport') === 'mailkube' && (
+            <FormField
+              control={form.control}
+              name="transportSettings.mailkube.apiKey"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>API Key*</FormLabel>
+                  <FormControl>
+                    <PasswordInput
+                      disabled={!edit}
+                      title={'API KEY'}
+                      placeholder={'Enter a value'}
+                      className={'text-accent-foreground'}
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
           )}
         </div>
       </div>
