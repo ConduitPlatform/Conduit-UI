@@ -94,6 +94,8 @@ export type OAuthConnection = {
   trustEmail: boolean;
   accountLinking: boolean;
   enabled: boolean;
+  /** Read-only. Redirect URI to register on the remote Conduit. */
+  callbackUrl: string;
   /** Users with a linked identity from this connection. */
   linkedUsers?: number;
   createdAt: string;
