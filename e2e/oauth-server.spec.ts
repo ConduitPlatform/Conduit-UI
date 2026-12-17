@@ -125,4 +125,41 @@ test.describe('OAuth server', () => {
       config: { oauthServer: { enabled: true } },
     });
   });
+
+  test('resets the issuer and rotates the signing keys', async ({ page }) => {
+    await resetMock('realms');
+    await page.goto('/authentication/settings');
+    await page.getByLabel('Enable OAuth server').click();
+    await page.getByLabel('Login URL').fill('https://login.example.com');
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(
+      page.getByText('OAuth server saved', { exact: true })
+    ).toBeVisible();
+
+    await clearRecordedRequests();
+    await page.getByRole('button', { name: 'Reset issuer' }).click();
+    await expect(page.getByRole('alertdialog')).toContainText(
+      'Every relying party must be reconfigured'
+    );
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Reset issuer' })
+      .click();
+    await expect(page.getByText('Issuer reset', { exact: true })).toBeVisible();
+    expect(
+      await recordedRequests({
+        method: 'POST',
+        path: '/authentication/oauth-server/reset-issuer',
+      })
+    ).toHaveLength(1);
+
+    await page.getByRole('button', { name: 'Rotate signing keys' }).click();
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Rotate', exact: true })
+      .click();
+    await expect(
+      page.getByText('Signing keys rotated', { exact: true })
+    ).toBeVisible();
+  });
 });

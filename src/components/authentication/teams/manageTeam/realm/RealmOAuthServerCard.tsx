@@ -1,7 +1,7 @@
 'use client';
 import { OAuthServerCard } from '@/components/authentication/oauthServer/OAuthServerCard';
 import { unwrapActionResult } from '@/lib/api/action-result';
-import { updateRealm } from '@/lib/api/authentication';
+import { getRealm, updateRealm } from '@/lib/api/authentication';
 import type { RealmOAuthServerSettings } from '@/lib/models/OAuth';
 import type { Realm } from '@/lib/models/Realm';
 
@@ -24,6 +24,7 @@ export function RealmOAuthServerCard({
           unwrapActionResult(await updateRealm(realm.team._id, { oauthServer }))
         );
       }}
+      onIssuerReset={async () => onChange(await getRealm(realm.team._id))}
     />
   );
 }

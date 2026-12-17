@@ -17,6 +17,7 @@ import { Separator } from '@/components/ui/separator';
 import SelectField from '@/components/ui/form-inputs/SelectField';
 import { RealmSwitchRow } from '@/components/authentication/teams/manageTeam/realm/RealmSwitchRow';
 import { CopyableValue } from '@/components/authentication/oauthServer/CopyableValue';
+import { OAuthIssuerActions } from '@/components/authentication/oauthServer/OAuthIssuerActions';
 import { OAuthClientsTable } from '@/components/authentication/oauthServer/OAuthClientsTable';
 import { ScopeCheckboxes } from '@/components/authentication/oauthServer/ScopeCheckboxes';
 import { formatDuration } from '@/lib/authentication/formatDuration';
@@ -41,15 +42,18 @@ import { rhfZodResolver } from '@/lib/zod-form';
  * Conduit as an OAuth/OIDC provider for one issuer. `realm` is a realm team id, or `null`
  * for the global issuer. The parent owns the persistence (`onSave` throws on failure) and
  * feeds the saved settings back, so the issuer shows up after the first enable.
+ * `onIssuerReset` refreshes them after the issuer was reset.
  */
 export function OAuthServerCard({
   realm,
   settings,
   onSave,
+  onIssuerReset,
 }: Readonly<{
   realm: string | null;
   settings: OAuthServerSettings | RealmOAuthServerSettings;
   onSave: (patch: ReturnType<typeof buildOAuthServerPatch>) => Promise<void>;
+  onIssuerReset: () => void | Promise<void>;
 }>) {
   const isRealm = realm !== null;
   const idPrefix = isRealm ? 'realm-oauth-server' : 'global-oauth-server';
@@ -119,13 +123,19 @@ export function OAuthServerCard({
               </p>
             )}
             {settings.issuer ? (
-              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-                <CopyableValue label="Issuer" value={settings.issuer} />
-                <CopyableValue
-                  label="Discovery URL"
-                  value={discoveryUrl(settings.issuer)}
+              <>
+                <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                  <CopyableValue label="Issuer" value={settings.issuer} />
+                  <CopyableValue
+                    label="Discovery URL"
+                    value={discoveryUrl(settings.issuer)}
+                  />
+                </div>
+                <OAuthIssuerActions
+                  realm={realm}
+                  onIssuerReset={onIssuerReset}
                 />
-              </div>
+              </>
             ) : (
               <p className="text-xs text-muted-foreground">
                 The issuer and discovery URL appear here once the server is

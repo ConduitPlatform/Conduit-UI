@@ -8,6 +8,8 @@ import type {
   OAuthConnection,
   OAuthConnectionInput,
   OAuthDiscoveryResult,
+  OAuthIssuerReset,
+  OidcKeyRotation,
 } from '@/lib/models/OAuth';
 import { OAUTH_LIST_LIMIT } from '@/lib/authentication/oauthServer';
 
@@ -118,5 +120,28 @@ export const discoverOAuthIssuer = async (
     const res = await (
       await getApiClient()
     ).post(`/authentication/oauth-connections/discover`, { issuerUrl });
+    return res.data;
+  });
+
+/** Recomputes the issuer from the current router hostUrl and revokes every grant of it. */
+export const resetOAuthIssuer = async (
+  realm: string | null
+): Promise<ActionResult<OAuthIssuerReset>> =>
+  runAction(async () => {
+    const path = realm
+      ? `/authentication/realms/${realm}/oauth-server/reset-issuer`
+      : `/authentication/oauth-server/reset-issuer`;
+    const res = await (await getApiClient()).post(path);
+    return res.data;
+  });
+
+/** Rotates the keypair shared by every issuer. `force` overrides a still-active previous key. */
+export const rotateOidcSigningKeys = async (
+  force?: boolean
+): Promise<ActionResult<OidcKeyRotation>> =>
+  runAction(async () => {
+    const res = await (
+      await getApiClient()
+    ).post(`/authentication/oauth-server/signing-keys/rotate`, { force });
     return res.data;
   });

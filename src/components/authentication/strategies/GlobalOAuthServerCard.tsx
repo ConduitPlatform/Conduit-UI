@@ -19,6 +19,7 @@ export function GlobalOAuthServerCard({
         // Re-read the config: the issuer is only known after the first enable.
         router.refresh();
       }}
+      onIssuerReset={() => router.refresh()}
     />
   );
 }

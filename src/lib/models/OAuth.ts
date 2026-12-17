@@ -139,3 +139,14 @@ export type OAuthDiscoveryResult = {
   jwksUri: string;
   scopesSupported?: string[];
 };
+
+export type OAuthIssuerReset = {
+  issuer: string;
+  previousIssuer: string;
+  revokedGrants: number;
+};
+
+export type OidcKeyRotation = {
+  kid: string;
+  previousKid: string;
+};

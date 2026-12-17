@@ -19,6 +19,8 @@ const api = vi.hoisted(() => ({
   updateOAuthClient: vi.fn(),
   deleteOAuthClient: vi.fn(),
   rotateOAuthClientSecret: vi.fn(),
+  resetOAuthIssuer: vi.fn(),
+  rotateOidcSigningKeys: vi.fn(),
 }));
 vi.mock('@/lib/api/authentication/oauth', () => api);
 
@@ -73,7 +75,14 @@ afterEach(() => {
 
 describe('OAuthServerCard', () => {
   it('shows the issuer, the discovery URL and the applications', async () => {
-    render(<OAuthServerCard realm="t1" settings={settings} onSave={vi.fn()} />);
+    render(
+      <OAuthServerCard
+        realm="t1"
+        settings={settings}
+        onSave={vi.fn()}
+        onIssuerReset={vi.fn()}
+      />
+    );
     expect(
       screen.getByText('https://conduit.example.com/acme')
     ).toBeInTheDocument();
@@ -93,6 +102,7 @@ describe('OAuthServerCard', () => {
         realm="t1"
         settings={{ ...settings, enabled: false, issuer: undefined }}
         onSave={vi.fn()}
+        onIssuerReset={vi.fn()}
       />
     );
     expect(
@@ -109,6 +119,7 @@ describe('OAuthServerCard', () => {
         realm="t1"
         settings={{ ...settings, enabled: false, loginUrl: '' }}
         onSave={onSave}
+        onIssuerReset={vi.fn()}
       />
     );
     fireEvent.click(screen.getByLabelText('Enable OAuth server'));
@@ -126,7 +137,12 @@ describe('OAuthServerCard', () => {
   it('saves allowGuests for a realm and omits it for the global issuer', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     const { unmount } = render(
-      <OAuthServerCard realm="t1" settings={settings} onSave={onSave} />
+      <OAuthServerCard
+        realm="t1"
+        settings={settings}
+        onSave={onSave}
+        onIssuerReset={vi.fn()}
+      />
     );
     fireEvent.click(screen.getByLabelText('Allow guests'));
     await waitFor(() =>
@@ -138,7 +154,14 @@ describe('OAuthServerCard', () => {
     unmount();
 
     const { allowGuests: _guests, ...global } = settings;
-    render(<OAuthServerCard realm={null} settings={global} onSave={onSave} />);
+    render(
+      <OAuthServerCard
+        realm={null}
+        settings={global}
+        onSave={onSave}
+        onIssuerReset={vi.fn()}
+      />
+    );
     expect(screen.queryByLabelText('Allow guests')).not.toBeInTheDocument();
     expect(
       screen.getByText(/only users without a home realm/)
@@ -149,7 +172,14 @@ describe('OAuthServerCard', () => {
     api.updateOAuthClient.mockResolvedValue(
       ok({ ...client, name: 'Portal 2' })
     );
-    render(<OAuthServerCard realm="t1" settings={settings} onSave={vi.fn()} />);
+    render(
+      <OAuthServerCard
+        realm="t1"
+        settings={settings}
+        onSave={vi.fn()}
+        onIssuerReset={vi.fn()}
+      />
+    );
     await screen.findByText('Portal');
     fireEvent.click(screen.getByRole('button', { name: 'Edit Portal' }));
     fireEvent.change(await screen.findByLabelText('Name'), {
@@ -169,7 +199,14 @@ describe('OAuthServerCard', () => {
       code: 'INTERNAL',
       message: 'boom',
     });
-    render(<OAuthServerCard realm="t1" settings={settings} onSave={vi.fn()} />);
+    render(
+      <OAuthServerCard
+        realm="t1"
+        settings={settings}
+        onSave={vi.fn()}
+        onIssuerReset={vi.fn()}
+      />
+    );
     await screen.findByText('Portal');
     fireEvent.click(screen.getByRole('button', { name: 'Delete Portal' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
@@ -182,7 +219,14 @@ describe('OAuthServerCard', () => {
   });
 
   it('warns that turning the server off revokes the applications', async () => {
-    render(<OAuthServerCard realm="t1" settings={settings} onSave={vi.fn()} />);
+    render(
+      <OAuthServerCard
+        realm="t1"
+        settings={settings}
+        onSave={vi.fn()}
+        onIssuerReset={vi.fn()}
+      />
+    );
     await screen.findByText('Portal');
     expect(screen.queryByText(/grants are revoked/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByLabelText('Enable OAuth server'));
@@ -193,7 +237,14 @@ describe('OAuthServerCard', () => {
     api.getOAuthClients.mockResolvedValue(
       ok({ clients: [client], count: 140 })
     );
-    render(<OAuthServerCard realm="t1" settings={settings} onSave={vi.fn()} />);
+    render(
+      <OAuthServerCard
+        realm="t1"
+        settings={settings}
+        onSave={vi.fn()}
+        onIssuerReset={vi.fn()}
+      />
+    );
     expect(
       await screen.findByText('Showing 1 of 140 applications.')
     ).toBeInTheDocument();
@@ -205,6 +256,7 @@ describe('OAuthServerCard', () => {
         realm="t1"
         settings={{ ...settings, allowedScopes: ['openid'] }}
         onSave={vi.fn()}
+        onIssuerReset={vi.fn()}
       />
     );
     await screen.findByText('Portal');
@@ -221,7 +273,14 @@ describe('OAuthServerCard', () => {
         clientSecret: 's3cret',
       })
     );
-    render(<OAuthServerCard realm="t1" settings={settings} onSave={vi.fn()} />);
+    render(
+      <OAuthServerCard
+        realm="t1"
+        settings={settings}
+        onSave={vi.fn()}
+        onIssuerReset={vi.fn()}
+      />
+    );
     await screen.findByText('Portal');
     fireEvent.click(screen.getByRole('button', { name: /Create application/ }));
     fireEvent.change(await screen.findByLabelText('Name'), {
@@ -244,6 +303,149 @@ describe('OAuthServerCard', () => {
     fireEvent.click(screen.getByRole('button', { name: "I've copied it" }));
     await waitFor(() =>
       expect(screen.queryByText('s3cret')).not.toBeInTheDocument()
+    );
+  });
+
+  it('resets the issuer after a warning and refreshes the card', async () => {
+    api.resetOAuthIssuer.mockResolvedValue(
+      ok({
+        issuer: 'https://new.example.com/acme',
+        previousIssuer: settings.issuer,
+        revokedGrants: 3,
+      })
+    );
+    const onIssuerReset = vi.fn();
+    render(
+      <OAuthServerCard
+        realm="t1"
+        settings={settings}
+        onSave={vi.fn()}
+        onIssuerReset={onIssuerReset}
+      />
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Rotate signing keys' })
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Reset issuer' }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(
+      within(dialog).getByText(/Every relying party must be reconfigured/)
+    ).toBeInTheDocument();
+    expect(api.resetOAuthIssuer).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Reset issuer' })
+    );
+    await waitFor(() => expect(onIssuerReset).toHaveBeenCalledTimes(1));
+    expect(api.resetOAuthIssuer).toHaveBeenCalledWith('t1');
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ description: '3 grants revoked.' })
+    );
+  });
+
+  it('keeps the card as is when the reset fails', async () => {
+    api.resetOAuthIssuer.mockResolvedValue({
+      ok: false,
+      code: 'OAUTH_ISSUER_HOST_INVALID',
+      message: 'The router hostUrl must be a public URL',
+    });
+    const onIssuerReset = vi.fn();
+    render(
+      <OAuthServerCard
+        realm={null}
+        settings={settings}
+        onSave={vi.fn()}
+        onIssuerReset={onIssuerReset}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Reset issuer' }));
+    fireEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Reset issuer',
+      })
+    );
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({ variant: 'destructive' })
+      )
+    );
+    expect(api.resetOAuthIssuer).toHaveBeenCalledWith(null);
+    expect(onIssuerReset).not.toHaveBeenCalled();
+  });
+
+  it('hides the issuer actions until the server has an issuer', () => {
+    render(
+      <OAuthServerCard
+        realm={null}
+        settings={{ ...settings, issuer: undefined }}
+        onSave={vi.fn()}
+        onIssuerReset={vi.fn()}
+      />
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Reset issuer' })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Rotate signing keys' })
+    ).not.toBeInTheDocument();
+  });
+
+  it('rotates the shared signing keys from the global card only', async () => {
+    api.rotateOidcSigningKeys.mockResolvedValue(
+      ok({ kid: 'key-2', previousKid: 'key-1' })
+    );
+    render(
+      <OAuthServerCard
+        realm={null}
+        settings={settings}
+        onSave={vi.fn()}
+        onIssuerReset={vi.fn()}
+      />
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Rotate signing keys' })
+    );
+    fireEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Rotate',
+      })
+    );
+    await waitFor(() =>
+      expect(api.rotateOidcSigningKeys).toHaveBeenCalledWith(false)
+    );
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Signing keys rotated' })
+    );
+  });
+
+  it('offers to force a rotation while the previous key is active', async () => {
+    api.rotateOidcSigningKeys
+      .mockResolvedValueOnce({
+        ok: false,
+        code: 'PREVIOUS_SIGNING_KEY_ACTIVE',
+        message: 'previous key active',
+      })
+      .mockResolvedValueOnce(ok({ kid: 'key-3', previousKid: 'key-2' }));
+    render(
+      <OAuthServerCard
+        realm={null}
+        settings={settings}
+        onSave={vi.fn()}
+        onIssuerReset={vi.fn()}
+      />
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Rotate signing keys' })
+    );
+    fireEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Rotate',
+      })
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Rotate anyway' })
+    );
+    await waitFor(() =>
+      expect(api.rotateOidcSigningKeys).toHaveBeenLastCalledWith(true)
     );
   });
 });
