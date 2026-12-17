@@ -1,0 +1,243 @@
+import { z } from 'zod';
+import {
+  OAUTH_SERVER_SCOPES,
+  type OAuthClient,
+  type OAuthClientInput,
+  type OAuthClientType,
+  type OAuthConsentMode,
+  type OAuthServerSettings,
+  type RealmOAuthServerSettings,
+} from '@/lib/models/OAuth';
+
+/**
+ * Pure logic of the OAuth server admin UI (form schemas, redirect URI validation,
+ * request-body shaping). No React, no I/O.
+ */
+
+export const CONSENT_MODE_OPTIONS: {
+  value: OAuthConsentMode;
+  label: string;
+}[] = [
+  { value: 'always', label: 'Always ask' },
+  { value: 'once', label: 'Ask once per app' },
+  { value: 'skipFirstParty', label: 'Skip for first-party apps' },
+];
+
+export const DEFAULT_ACCESS_TOKEN_LIFETIME = 3600;
+export const DEFAULT_REFRESH_TOKEN_LIFETIME = 30 * 86400;
+
+export const discoveryUrl = (issuer: string) =>
+  `${issuer.replace(/\/+$/, '')}/.well-known/openid-configuration`;
+
+/* -------------------------------------------------------------------------- */
+/* Server settings                                                            */
+/* -------------------------------------------------------------------------- */
+
+export function isHttpsUrl(value: string): boolean {
+  try {
+    return new URL(value).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+const seconds = (what: string) =>
+  z
+    .number({ error: `Enter the ${what} in seconds` })
+    .int('Enter a whole number of seconds')
+    .positive('Must be greater than 0');
+
+export const oauthServerFormSchema = z
+  .object({
+    enabled: z.boolean(),
+    loginUrl: z.string().trim(),
+    consentMode: z.enum(['always', 'once', 'skipFirstParty']),
+    allowedScopes: z.array(z.enum(OAUTH_SERVER_SCOPES)),
+    accessTokenLifetime: seconds('access token lifetime'),
+    refreshTokenLifetime: seconds('refresh token lifetime'),
+    offlineAccess: z.boolean(),
+    /** Realm only: absent for the global issuer. */
+    allowGuests: z.boolean().optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.enabled && !value.loginUrl) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['loginUrl'],
+        message: 'A login URL is required to enable the OAuth server',
+      });
+    } else if (value.loginUrl && !isHttpsUrl(value.loginUrl)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['loginUrl'],
+        message: 'Enter an https URL',
+      });
+    }
+  });
+
+export type OAuthServerFormValues = z.infer<typeof oauthServerFormSchema>;
+
+export function toOAuthServerFormValues(
+  settings: OAuthServerSettings | RealmOAuthServerSettings,
+  realm: boolean
+): OAuthServerFormValues {
+  return {
+    enabled: settings.enabled,
+    loginUrl: settings.loginUrl,
+    consentMode: settings.consentMode,
+    allowedScopes: settings.allowedScopes,
+    accessTokenLifetime: settings.accessTokenLifetime,
+    refreshTokenLifetime: settings.refreshTokenLifetime,
+    offlineAccess: settings.offlineAccess,
+    ...(realm
+      ? { allowGuests: (settings as RealmOAuthServerSettings).allowGuests }
+      : {}),
+  };
+}
+
+/** `openid` is always granted, and `offline_access` only exists with offline access on. */
+export function normalizeScopes(
+  scopes: readonly string[],
+  offlineAccess: boolean
+) {
+  return OAUTH_SERVER_SCOPES.filter(
+    scope =>
+      scope === 'openid' ||
+      (scopes.includes(scope) && (scope !== 'offline_access' || offlineAccess))
+  );
+}
+
+/** Body for `oauthServer` in a realm or global settings PATCH. The issuer is read-only. */
+export function buildOAuthServerPatch(
+  values: OAuthServerFormValues,
+  realm: boolean
+): Omit<OAuthServerSettings, 'issuer'> & { allowGuests?: boolean } {
+  const { allowGuests, ...rest } = values;
+  return {
+    ...rest,
+    allowedScopes: normalizeScopes(rest.allowedScopes, rest.offlineAccess),
+    ...(realm && allowGuests !== undefined ? { allowGuests } : {}),
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Clients                                                                    */
+/* -------------------------------------------------------------------------- */
+
+const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
+const FORBIDDEN_SCHEMES = ['javascript:', 'data:', 'file:', 'vbscript:'];
+
+/** Returns the reason a redirect URI is not acceptable, or `null` if it is. */
+export function validateRedirectUri(
+  value: string,
+  type: OAuthClientType
+): string | null {
+  if (value.includes('*')) return 'Wildcards are not allowed';
+  if (value.includes('#')) return 'Fragments are not allowed';
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return 'Enter an absolute URI';
+  }
+  if (url.protocol === 'https:') return null;
+  if (url.protocol === 'http:') {
+    return LOOPBACK_HOSTS.includes(url.hostname)
+      ? null
+      : 'http is only allowed for localhost, 127.0.0.1 and [::1]';
+  }
+  if (FORBIDDEN_SCHEMES.includes(url.protocol)) {
+    return `The ${url.protocol} scheme is not allowed`;
+  }
+  return type === 'public'
+    ? null
+    : 'Custom schemes are only allowed for public clients';
+}
+
+export const oauthClientFormSchema = z
+  .object({
+    name: z.string().trim().min(1, 'Name is required'),
+    type: z.enum(['confidential', 'public']),
+    redirectUris: z.array(z.string().min(1)),
+    allowedScopes: z.array(z.enum(OAUTH_SERVER_SCOPES)),
+    tokenEndpointAuthMethod: z.enum([
+      'client_secret_basic',
+      'client_secret_post',
+      'none',
+    ]),
+    firstParty: z.boolean(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.redirectUris.length === 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['redirectUris'],
+        message: 'Add at least one redirect URI',
+      });
+    }
+    for (const uri of value.redirectUris) {
+      const problem = validateRedirectUri(uri, value.type);
+      if (problem) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['redirectUris'],
+          message: `${uri}: ${problem}`,
+        });
+      }
+    }
+    if (!value.allowedScopes.includes('openid')) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['allowedScopes'],
+        message: 'openid is required',
+      });
+    }
+    if (
+      value.type === 'confidential' &&
+      value.tokenEndpointAuthMethod === 'none'
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['tokenEndpointAuthMethod'],
+        message: 'Confidential clients need a client secret method',
+      });
+    }
+  });
+
+export type OAuthClientFormValues = z.infer<typeof oauthClientFormSchema>;
+
+export const DEFAULT_OAUTH_CLIENT_VALUES: OAuthClientFormValues = {
+  name: '',
+  type: 'confidential',
+  redirectUris: [],
+  allowedScopes: ['openid', 'profile', 'email'],
+  tokenEndpointAuthMethod: 'client_secret_basic',
+  firstParty: false,
+};
+
+export const toOAuthClientFormValues = (
+  client: OAuthClient
+): OAuthClientFormValues => ({
+  name: client.name,
+  type: client.type,
+  redirectUris: client.redirectUris,
+  allowedScopes: client.allowedScopes,
+  tokenEndpointAuthMethod: client.tokenEndpointAuthMethod,
+  firstParty: client.firstParty,
+});
+
+/** Public clients have no secret, so their auth method is always `none`. */
+export function buildOAuthClientInput(
+  values: OAuthClientFormValues
+): OAuthClientInput {
+  return {
+    ...values,
+    name: values.name.trim(),
+    tokenEndpointAuthMethod:
+      values.type === 'public'
+        ? 'none'
+        : values.tokenEndpointAuthMethod === 'none'
+          ? 'client_secret_basic'
+          : values.tokenEndpointAuthMethod,
+  };
+}

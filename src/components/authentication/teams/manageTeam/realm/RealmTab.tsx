@@ -4,13 +4,14 @@ import type { OAuthProviderKey, Realm } from '@/lib/models/Realm';
 import type { Team } from '@/lib/models/Team';
 import { RealmEmptyState } from '@/components/authentication/teams/manageTeam/realm/RealmEmptyState';
 import { RealmIdentityCard } from '@/components/authentication/teams/manageTeam/realm/RealmIdentityCard';
+import { RealmOAuthServerCard } from '@/components/authentication/teams/manageTeam/realm/RealmOAuthServerCard';
 import { RealmPoliciesCard } from '@/components/authentication/teams/manageTeam/realm/RealmPoliciesCard';
 import { RealmStatusStrip } from '@/components/authentication/teams/manageTeam/realm/RealmStatusStrip';
 
 /**
  * Content of the team's Realm tab. Switches on `team.realm?.enabled`:
  * not a realm -> explanation and promotion; realm -> status strip plus the Identity
- * and Policies cards, which save independently.
+ * and Policies cards, which save independently, and the OAuth server card when supported.
  */
 export default function RealmTab({
   team,
@@ -66,6 +67,13 @@ export default function RealmTab({
         />
         <RealmPoliciesCard realm={realm} onChange={setRealm} />
       </div>
+      {realm.settings.oauthServer && (
+        <RealmOAuthServerCard
+          realm={realm}
+          settings={realm.settings.oauthServer}
+          onChange={setRealm}
+        />
+      )}
     </div>
   );
 }

@@ -1,0 +1,104 @@
+import { expect, test } from '@playwright/test';
+import { recordedRequests, resetMock } from './helpers/mock.ts';
+import { REALM_ACME_ID } from './mock-admin/constants.ts';
+
+test.describe('OAuth server', () => {
+  test('enables the realm issuer, creates an application and shows the secret once', async ({
+    page,
+  }) => {
+    await resetMock('realms');
+    await page.goto(`/authentication/teams/${REALM_ACME_ID}?mode=realm`);
+    await expect(page.getByText('OAuth server', { exact: true })).toBeVisible();
+    await expect(
+      page.getByText('appear here once the server is enabled')
+    ).toBeVisible();
+    await expect(page.getByText('OAuth applications')).toHaveCount(0);
+
+    await page.getByLabel('Enable OAuth server').click();
+    await page.getByRole('button', { name: 'Save changes' }).last().click();
+    await expect(
+      page.getByText('A login URL is required to enable the OAuth server')
+    ).toBeVisible();
+
+    await page.getByLabel('Login URL').fill('https://login.example.com');
+    await page.getByRole('button', { name: 'Save changes' }).last().click();
+    await expect(
+      page.getByText('OAuth server saved', { exact: true })
+    ).toBeVisible();
+    await expect(
+      page.getByText('https://conduit.test/oauth/realms/acme', { exact: true })
+    ).toBeVisible();
+    await expect(
+      page.getByText(
+        'https://conduit.test/oauth/realms/acme/.well-known/openid-configuration'
+      )
+    ).toBeVisible();
+    const patches = await recordedRequests({
+      method: 'PATCH',
+      path: `/authentication/teams/${REALM_ACME_ID}/realm`,
+    });
+    expect(patches.at(-1)?.body).toMatchObject({
+      oauthServer: { enabled: true, loginUrl: 'https://login.example.com' },
+    });
+
+    await expect(page.getByText('No applications yet.')).toBeVisible();
+    await page.getByRole('button', { name: 'Create application' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Name').fill('Portal');
+    const uris = dialog.getByPlaceholder('Type a redirect URI');
+    await uris.fill('http://example.com/cb');
+    await uris.press('Enter');
+    await dialog.getByRole('button', { name: 'Create' }).click();
+    await expect(
+      dialog.getByText('http is only allowed for localhost')
+    ).toBeVisible();
+    await dialog
+      .getByRole('button', { name: 'Remove http://example.com/cb' })
+      .click({ force: true });
+    await uris.fill('https://app.example.com/cb');
+    await uris.press('Enter');
+    await dialog.getByRole('button', { name: 'Create' }).click();
+
+    const secretDialog = page.getByRole('dialog', {
+      name: 'Application created',
+    });
+    const secret = secretDialog.locator('code').last();
+    await expect(secret).toContainText('secret-');
+    await secretDialog.getByRole('button', { name: "I've copied it" }).click();
+    await expect(secretDialog).toHaveCount(0);
+    await expect(
+      page.getByRole('cell', { name: 'Portal', exact: true })
+    ).toBeVisible();
+
+    await page.reload();
+    await expect(
+      page.getByRole('cell', { name: 'Portal', exact: true })
+    ).toBeVisible();
+    await expect(page.getByText('secret-')).toHaveCount(0);
+  });
+
+  test('configures the global issuer', async ({ page }) => {
+    await resetMock('realms');
+    await page.goto('/authentication/settings');
+    await expect(
+      page.getByText(/only users without a home realm/)
+    ).toBeVisible();
+    await page.getByLabel('Enable OAuth server').click();
+    await page.getByLabel('Login URL').fill('https://login.example.com');
+    await expect(page.getByLabel('Allow guests')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(
+      page.getByText('OAuth server saved', { exact: true })
+    ).toBeVisible();
+    await expect(
+      page.getByText('https://conduit.test/oauth', { exact: true })
+    ).toBeVisible();
+    const patches = await recordedRequests({
+      method: 'PATCH',
+      path: '/config/authentication',
+    });
+    expect(patches.at(-1)?.body).toMatchObject({
+      config: { oauthServer: { enabled: true } },
+    });
+  });
+});

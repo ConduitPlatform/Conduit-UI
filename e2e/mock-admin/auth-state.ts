@@ -24,6 +24,8 @@ import {
 import type {
   MockAuthState,
   MockIdentityMode,
+  MockOAuthClient,
+  MockOAuthServer,
   MockRealmMembership,
   MockRealmMembershipType,
   MockRealmOAuthSecrets,
@@ -165,6 +167,20 @@ export function defaultRealmSettings() {
       },
     },
     linking: { inbound: false, outbound: true },
+    oauthServer: defaultOAuthServer(true),
+  };
+}
+
+export function defaultOAuthServer(realm: boolean): MockOAuthServer {
+  return {
+    enabled: false,
+    loginUrl: '',
+    consentMode: 'always',
+    allowedScopes: ['openid', 'profile', 'email'],
+    accessTokenLifetime: 3600,
+    refreshTokenLifetime: 2_592_000,
+    offlineAccess: false,
+    ...(realm ? { allowGuests: false } : {}),
   };
 }
 
@@ -239,6 +255,7 @@ function baseAuthenticationConfig(): Record<string, unknown> {
       forgot_password_redirect_uri: '',
     },
     google: { enabled: true },
+    oauthServer: defaultOAuthServer(false),
     teams: {
       enabled: true,
       enableDefaultTeam: false,
@@ -328,10 +345,18 @@ export function patchAuthenticationConfig(auth: MockAuthState, body: unknown) {
       auth.discoveryLogin = realmsPatch.discoveryLogin;
     }
   }
+  const { oauthServer, ...others } = rest;
   auth.config = deepMergeClearing(auth.config as Json, {
-    ...rest,
+    ...others,
     ...(nextTeams ? { teams: nextTeams } : {}),
   });
+  if (isJson(oauthServer)) {
+    auth.config.oauthServer = mergeOAuthServer(
+      auth.config.oauthServer as MockOAuthServer,
+      oauthServer,
+      'https://conduit.test/oauth'
+    );
+  }
   return authenticationConfig(auth);
 }
 
@@ -494,6 +519,7 @@ export function createAuthState(
           ]
         : []),
     ],
+    oauthClients: [],
     signedOutUserIds: [],
     legacyUserAdmin: false,
     failDeleteUserIds: [],
@@ -1079,6 +1105,7 @@ export function promoteTeam(
     _id: nextId(auth),
     team: teamId,
     ...fields,
+    oauthServer: defaultOAuthServer(true),
     oauthSecrets: secrets,
     createdAt: FIXED_NOW,
     updatedAt: FIXED_NOW,
@@ -1129,9 +1156,155 @@ export function updateRealm(
     }
     team.realm = { enabled: true, slug: newSlug };
   }
-  Object.assign(stored, fields, { oauthSecrets: secrets });
+  const oauthServer = isJson(input.oauthServer)
+    ? mergeOAuthServer(
+        stored.oauthServer,
+        input.oauthServer,
+        `https://conduit.test/oauth/realms/${team.realm?.slug}`
+      )
+    : stored.oauthServer;
+  Object.assign(stored, fields, { oauthSecrets: secrets, oauthServer });
   stored.updatedAt = FIXED_NOW;
   return buildRealm(auth, teamId);
+}
+
+/**
+ * Merges an `oauthServer` patch: the issuer is read-only and frozen by the first enable,
+ * and enabling needs an https login URL.
+ */
+function mergeOAuthServer(
+  current: MockOAuthServer,
+  patch: Json,
+  issuer: string
+): MockOAuthServer {
+  const { issuer: _ignored, ...writable } = patch;
+  const next = deepMergeClearing(
+    current as unknown as Json,
+    writable
+  ) as unknown as MockOAuthServer;
+  if (next.enabled && !next.loginUrl.startsWith('https://')) {
+    throw invalid('loginUrl must be an https URL to enable the OAuth server');
+  }
+  if (next.enabled && !next.issuer) next.issuer = issuer;
+  return next;
+}
+
+/* -------------------------------------------------------------------------- */
+/* OAuth clients                                                              */
+/* -------------------------------------------------------------------------- */
+
+/** Realm team id, or `null` for the global issuer. */
+function assertIssuerEnabled(auth: MockAuthState, realm: string | null): void {
+  const server = realm
+    ? (findRealmTeam(auth, realm), settingsOf(auth, realm).oauthServer)
+    : (auth.config.oauthServer as MockOAuthServer);
+  if (!server.enabled) throw invalid('The OAuth server is not enabled');
+}
+
+function findOAuthClient(
+  auth: MockAuthState,
+  realm: string | null,
+  id: string
+): MockOAuthClient {
+  const client = auth.oauthClients.find(
+    item => item._id === id && item.realm === realm
+  );
+  if (!client) throw notFound('OAuth client does not exist');
+  return client;
+}
+
+/** The read shape: no secret. */
+function publicClient(client: MockOAuthClient) {
+  const { clientSecret: _secret, ...rest } = client;
+  return rest;
+}
+
+function newSecret(auth: MockAuthState): string {
+  return `secret-${nextId(auth)}`;
+}
+
+export function listOAuthClients(auth: MockAuthState, realm: string | null) {
+  const clients = auth.oauthClients
+    .filter(item => item.realm === realm)
+    .map(publicClient);
+  return { clients, count: clients.length };
+}
+
+export function createOAuthClient(
+  auth: MockAuthState,
+  realm: string | null,
+  body: unknown
+) {
+  assertIssuerEnabled(auth, realm);
+  const input = isJson(body) ? body : {};
+  if (typeof input.name !== 'string' || input.name.trim() === '') {
+    throw invalid('name is required');
+  }
+  if (input.type !== 'confidential' && input.type !== 'public') {
+    throw invalid('type must be confidential or public');
+  }
+  if (!Array.isArray(input.redirectUris) || input.redirectUris.length === 0) {
+    throw invalid('At least one redirect URI is required');
+  }
+  const client: MockOAuthClient = {
+    _id: nextId(auth),
+    realm,
+    clientId: `client-${auth.seq}`,
+    name: input.name.trim(),
+    type: input.type,
+    redirectUris: input.redirectUris as string[],
+    allowedScopes: (input.allowedScopes as string[]) ?? ['openid'],
+    tokenEndpointAuthMethod:
+      input.type === 'public'
+        ? 'none'
+        : ((input.tokenEndpointAuthMethod as string) ?? 'client_secret_basic'),
+    firstParty: input.firstParty === true,
+    disabled: false,
+    createdAt: FIXED_NOW,
+    updatedAt: FIXED_NOW,
+  };
+  const clientSecret =
+    client.type === 'confidential' ? newSecret(auth) : undefined;
+  auth.oauthClients.push({ ...client, clientSecret });
+  return { client, ...(clientSecret ? { clientSecret } : {}) };
+}
+
+export function updateOAuthClient(
+  auth: MockAuthState,
+  realm: string | null,
+  id: string,
+  body: unknown
+) {
+  const client = findOAuthClient(auth, realm, id);
+  const {
+    _id,
+    realm: _realm,
+    clientId,
+    clientSecret,
+    ...patch
+  } = (isJson(body) ? body : {}) as Json;
+  Object.assign(client, patch, { updatedAt: FIXED_NOW });
+  return publicClient(client);
+}
+
+export function deleteOAuthClient(
+  auth: MockAuthState,
+  realm: string | null,
+  id: string
+): void {
+  const client = findOAuthClient(auth, realm, id);
+  auth.oauthClients = auth.oauthClients.filter(item => item !== client);
+}
+
+export function rotateOAuthClientSecret(
+  auth: MockAuthState,
+  realm: string | null,
+  id: string
+) {
+  const client = findOAuthClient(auth, realm, id);
+  if (client.type === 'public') throw invalid('Public clients have no secret');
+  client.clientSecret = newSecret(auth);
+  return { client: publicClient(client), clientSecret: client.clientSecret };
 }
 
 export function demoteRealm(
@@ -1151,6 +1324,7 @@ export function demoteRealm(
     user.active = false;
     auth.signedOutUserIds.push(user._id);
   }
+  auth.oauthClients = auth.oauthClients.filter(item => item.realm !== teamId);
   auth.memberships = auth.memberships.filter(item => item.realm !== teamId);
   auth.realmSettings = auth.realmSettings.filter(item => item.team !== teamId);
   team.realm = { enabled: false };

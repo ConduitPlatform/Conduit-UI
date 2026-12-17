@@ -155,6 +155,37 @@ export type MockRealmOAuthSecrets = Record<
   { clientSecret?: string; privateKey?: string }
 >;
 
+export type MockOAuthServer = {
+  enabled: boolean;
+  /** Frozen by the first enable. */
+  issuer?: string;
+  loginUrl: string;
+  consentMode: 'always' | 'once' | 'skipFirstParty';
+  allowedScopes: string[];
+  accessTokenLifetime: number;
+  refreshTokenLifetime: number;
+  offlineAccess: boolean;
+  allowGuests?: boolean;
+};
+
+export type MockOAuthClient = {
+  _id: string;
+  /** Realm team id; `null` for the global issuer. */
+  realm: string | null;
+  clientId: string;
+  name: string;
+  type: 'confidential' | 'public';
+  redirectUris: string[];
+  allowedScopes: string[];
+  tokenEndpointAuthMethod: string;
+  firstParty: boolean;
+  disabled: boolean;
+  /** Never leaves the mock except once, on create and rotate. */
+  clientSecret?: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type MockRealmSettings = {
   _id: string;
   team: string;
@@ -172,6 +203,7 @@ export type MockRealmSettings = {
     };
   };
   linking: { inbound: boolean; outbound: boolean };
+  oauthServer: MockOAuthServer;
   /** Never leaves the mock: reads return `has*` flags instead. */
   oauthSecrets: MockRealmOAuthSecrets;
   createdAt: string;
@@ -223,6 +255,7 @@ export type MockAuthState = {
   users: MockUser[];
   teamMembers: MockTeamMember[];
   memberships: MockRealmMembership[];
+  oauthClients: MockOAuthClient[];
   /** Users whose tokens were deleted (force demote, force home-realm move). */
   signedOutUserIds: string[];
   /** 404 the capabilities route, as a backend from before admin user management. */
