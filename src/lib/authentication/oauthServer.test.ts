@@ -189,6 +189,39 @@ describe('oauthClientFormSchema', () => {
   });
 });
 
+describe('redirect URI limits', () => {
+  const publicValues = {
+    ...clientValues,
+    type: 'public' as const,
+    tokenEndpointAuthMethod: 'none' as const,
+  };
+
+  it('needs a dot in the custom scheme of a public client', () => {
+    expect(
+      oauthClientFormSchema.safeParse({
+        ...publicValues,
+        redirectUris: ['myapp:/cb'],
+      }).success
+    ).toBe(false);
+  });
+
+  it('allows at most 20 redirect URIs and 100 characters of name', () => {
+    const redirectUris = Array.from(
+      { length: 21 },
+      (_, i) => `https://app.example.com/${i}`
+    );
+    expect(
+      oauthClientFormSchema.safeParse({ ...clientValues, redirectUris }).success
+    ).toBe(false);
+    expect(
+      oauthClientFormSchema.safeParse({
+        ...clientValues,
+        name: 'a'.repeat(101),
+      }).success
+    ).toBe(false);
+  });
+});
+
 describe('buildOAuthClientInput', () => {
   it('forces auth method none for public clients', () => {
     expect(

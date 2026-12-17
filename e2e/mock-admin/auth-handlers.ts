@@ -28,7 +28,9 @@ import {
   promoteTeam,
   removeGuest,
   removeTeamMembers,
+  resetOAuthIssuer,
   rotateOAuthClientSecret,
+  rotateOidcSigningKeys,
   updateOAuthClient,
   updateRealm,
   updateTeam,
@@ -274,11 +276,30 @@ async function route(
       return true;
     }
     if (id && !match[3] && method === 'DELETE') {
-      deleteOAuthClient(auth, realm, id);
-      sendJson(response, 200, {});
+      sendJson(response, 200, deleteOAuthClient(auth, realm, id));
       return true;
     }
     return false;
+  }
+
+  if (method === 'POST') {
+    if (pathname === '/authentication/oauth-server/reset-issuer') {
+      sendJson(response, 200, resetOAuthIssuer(auth, null));
+      return true;
+    }
+    if (pathname === '/authentication/oauth-server/signing-keys/rotate') {
+      sendJson(response, 200, rotateOidcSigningKeys(auth, await body(request)));
+      return true;
+    }
+    if (
+      (match =
+        /^\/authentication\/realms\/([^/]+)\/oauth-server\/reset-issuer$/.exec(
+          pathname
+        ))
+    ) {
+      sendJson(response, 200, resetOAuthIssuer(auth, match[1]));
+      return true;
+    }
   }
 
   /* Conduit OAuth connections ------------------------------------------------ */

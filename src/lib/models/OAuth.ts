@@ -50,7 +50,7 @@ export type OAuthClient = {
   realm: string | null;
   clientId: string;
   name: string;
-  logo?: string;
+  logo?: string | null;
   type: OAuthClientType;
   redirectUris: string[];
   allowedScopes: OAuthServerScope[];
@@ -84,7 +84,7 @@ export type OAuthConnection = {
   /** URL-safe, unique, locked after create. */
   slug: string;
   displayName: string;
-  icon?: string;
+  icon?: string | null;
   type: OAuthConnectionType;
   issuerUrl: string;
   clientId: string;

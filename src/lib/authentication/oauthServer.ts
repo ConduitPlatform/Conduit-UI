@@ -140,13 +140,18 @@ export function buildOAuthServerPatch(
 /* Clients                                                                    */
 /* -------------------------------------------------------------------------- */
 
-const FORBIDDEN_SCHEMES = ['javascript:', 'data:', 'file:', 'vbscript:'];
+export const MAX_REDIRECT_URIS = 20;
+export const MAX_REDIRECT_URI_LENGTH = 2048;
+export const MAX_CLIENT_NAME_LENGTH = 100;
 
 /** Returns the reason a redirect URI is not acceptable, or `null` if it is. */
 export function validateRedirectUri(
   value: string,
   type: OAuthClientType
 ): string | null {
+  if (value.length > MAX_REDIRECT_URI_LENGTH) {
+    return `At most ${MAX_REDIRECT_URI_LENGTH} characters`;
+  }
   if (value.includes('*')) return 'Wildcards are not allowed';
   if (value.includes('#')) return 'Fragments are not allowed';
   let url: URL;
@@ -161,17 +166,24 @@ export function validateRedirectUri(
       ? null
       : 'http is only allowed for localhost, 127.0.0.1 and [::1]';
   }
-  if (FORBIDDEN_SCHEMES.includes(url.protocol)) {
-    return `The ${url.protocol} scheme is not allowed`;
+  if (type !== 'public') {
+    return 'Custom schemes are only allowed for public clients';
   }
-  return type === 'public'
+  return url.protocol.slice(0, -1).includes('.')
     ? null
-    : 'Custom schemes are only allowed for public clients';
+    : 'Custom schemes need a dot, like com.example.app:';
 }
 
 export const oauthClientFormSchema = z
   .object({
-    name: z.string().trim().min(1, 'Name is required'),
+    name: z
+      .string()
+      .trim()
+      .min(1, 'Name is required')
+      .max(
+        MAX_CLIENT_NAME_LENGTH,
+        `At most ${MAX_CLIENT_NAME_LENGTH} characters`
+      ),
     type: z.enum(['confidential', 'public']),
     redirectUris: z.array(z.string().min(1)),
     allowedScopes: z.array(z.enum(OAUTH_SERVER_SCOPES)),
@@ -188,6 +200,13 @@ export const oauthClientFormSchema = z
         code: 'custom',
         path: ['redirectUris'],
         message: 'Add at least one redirect URI',
+      });
+    }
+    if (value.redirectUris.length > MAX_REDIRECT_URIS) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['redirectUris'],
+        message: `At most ${MAX_REDIRECT_URIS} redirect URIs`,
       });
     }
     for (const uri of value.redirectUris) {

@@ -36,7 +36,7 @@ describe('connection slug', () => {
   });
 
   it('rejects built-in provider keys', () => {
-    for (const slug of ['github', 'google']) {
+    for (const slug of ['github', 'google', 'conduit', 'jwks', 'magic-link']) {
       expect(schema.safeParse({ ...valid, slug }).success).toBe(false);
     }
   });
@@ -69,6 +69,10 @@ describe('connection form', () => {
     ['auth.acme.test', false],
   ])('issuer URL %s is valid: %s', (issuerUrl, ok) => {
     expect(schema.safeParse({ ...valid, issuerUrl }).success).toBe(ok);
+  });
+
+  it('needs at least one scope', () => {
+    expect(schema.safeParse({ ...valid, scopes: [] }).success).toBe(false);
   });
 
   it('trims the secret on create', () => {

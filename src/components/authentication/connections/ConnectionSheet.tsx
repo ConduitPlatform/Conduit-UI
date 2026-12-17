@@ -113,7 +113,7 @@ export function ConnectionSheet({
           )
         : await createOAuthConnection(connectionInputFromForm(values));
       if (!result.ok) {
-        if (result.code === 'ALREADY_EXISTS') {
+        if (result.code === 'OAUTH_CONNECTION_SLUG_TAKEN') {
           form.setError('slug', {
             type: 'server',
             message: 'This slug is already taken.',

@@ -9,10 +9,34 @@ import {
 
 export const DEFAULT_CONNECTION_SCOPES = ['openid', 'profile', 'email'];
 
-/** Built-in provider keys a connection slug must not shadow. */
+/** Route segments of the backend (strategies, OIDC endpoints) a connection slug must not shadow. */
+const RESERVED_SLUGS = [
+  'local',
+  'username',
+  'magiclink',
+  'magic-link',
+  'phone',
+  'metamask',
+  'biometric',
+  'conduit',
+  'oidc',
+  'global',
+  'native',
+  'well-known',
+  'jwks',
+  'authorize',
+  'token',
+  'userinfo',
+  'revoke',
+  'resume',
+];
+
+/** Names a connection slug must not shadow: built-in providers and strategies. */
 export const reservedConnectionSlugs = (
   strategyKeys: readonly string[]
-): string[] => [...new Set([...OAUTH_PROVIDER_KEYS, ...strategyKeys])];
+): string[] => [
+  ...new Set([...OAUTH_PROVIDER_KEYS, ...RESERVED_SLUGS, ...strategyKeys]),
+];
 
 /** A secret is required to create a connection; on edit a blank one keeps the stored secret. */
 export const connectionFormSchema = (
@@ -21,15 +45,23 @@ export const connectionFormSchema = (
 ) =>
   z
     .object({
-      displayName: z.string().trim().min(1, 'Name is required'),
+      displayName: z
+        .string()
+        .trim()
+        .min(1, 'Name is required')
+        .max(100, 'At most 100 characters'),
       slug: slugSchema,
       issuerUrl: z
         .string()
         .trim()
         .refine(isSecureUrl, { error: SECURE_URL_MESSAGE }),
-      clientId: z.string().trim().min(1, 'Client id is required'),
+      clientId: z
+        .string()
+        .trim()
+        .min(1, 'Client id is required')
+        .max(256, 'At most 256 characters'),
       clientSecret: z.string(),
-      scopes: z.array(z.string().min(1)),
+      scopes: z.array(z.string().min(1)).min(1, 'Add at least one scope'),
       trustEmail: z.boolean(),
       accountLinking: z.boolean(),
       enabled: z.boolean(),

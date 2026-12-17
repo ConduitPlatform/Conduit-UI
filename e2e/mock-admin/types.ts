@@ -174,6 +174,7 @@ export type MockOAuthClient = {
   realm: string | null;
   clientId: string;
   name: string;
+  logo: string | null;
   type: 'confidential' | 'public';
   redirectUris: string[];
   allowedScopes: string[];
@@ -243,6 +244,7 @@ export type MockOAuthConnection = {
   _id: string;
   slug: string;
   displayName: string;
+  icon?: string | null;
   type: 'conduit' | 'oidc';
   issuerUrl: string;
   clientId: string;
@@ -276,6 +278,8 @@ export type MockAuthState = {
   teamMembers: MockTeamMember[];
   memberships: MockRealmMembership[];
   oauthClients: MockOAuthClient[];
+  /** Global OIDC signing keys: a second rotation needs `force` while the previous key lives. */
+  oidcKeys: { kid: string; previousKid: string };
   /** Users whose tokens were deleted (force demote, force home-realm move). */
   signedOutUserIds: string[];
   /** 404 the capabilities route, as a backend from before admin user management. */

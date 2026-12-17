@@ -4,8 +4,8 @@ import type { MockAuthState, MockOAuthConnection } from './types.ts';
 
 /** Conduit OAuth connections: `/authentication/oauth-connections` and its discover route. */
 
-function bad(message: string, status = 400): MockHttpError {
-  return new MockHttpError(status, message);
+function bad(message: string): MockHttpError {
+  return new MockHttpError(400, message, 'OAUTH_CONNECTION_INVALID');
 }
 
 function record(body: unknown): Record<string, unknown> {
@@ -18,6 +18,7 @@ function read(connection: MockOAuthConnection) {
   const { clientSecret, ...rest } = connection;
   return {
     ...rest,
+    icon: rest.icon ?? null,
     hasClientSecret: Boolean(clientSecret),
     callbackUrl: `${MOCK_ROUTER_HOST_URL}/hook/authentication/conduit/${connection.slug}`,
   };
@@ -25,7 +26,12 @@ function read(connection: MockOAuthConnection) {
 
 function find(auth: MockAuthState, id: string): MockOAuthConnection {
   const connection = auth.connections.find(item => item._id === id);
-  if (!connection) throw bad('Connection not found', 404);
+  if (!connection)
+    throw new MockHttpError(
+      404,
+      'OAuth connection not found',
+      'OAUTH_CONNECTION_NOT_FOUND'
+    );
   return connection;
 }
 
@@ -44,7 +50,11 @@ export function createConnection(auth: MockAuthState, body: unknown) {
     throw bad('clientSecret is required');
   }
   if (auth.connections.some(item => item.slug === slug)) {
-    throw new MockHttpError(500, 'Slug is already in use', 'ALREADY_EXISTS');
+    throw new MockHttpError(
+      409,
+      'OAuth connection slug is taken',
+      'OAUTH_CONNECTION_SLUG_TAKEN'
+    );
   }
   const connection: MockOAuthConnection = {
     _id: `65f0000000000000000e${(auth.connections.length + 1)
@@ -81,9 +91,17 @@ export function updateConnection(
     input.issuerUrl !== connection.issuerUrl &&
     connection.linkedUsers > 0
   ) {
-    throw bad('issuerUrl cannot be changed while users are linked');
+    throw new MockHttpError(
+      412,
+      'Users are linked to this OAuth connection',
+      'OAUTH_CONNECTION_HAS_LINKED_USERS'
+    );
   }
-  Object.assign(connection, input, { updatedAt: FIXED_NOW });
+  const { clientSecret, ...rest } = input;
+  if (typeof clientSecret === 'string' && clientSecret) {
+    connection.clientSecret = clientSecret;
+  }
+  Object.assign(connection, rest, { updatedAt: FIXED_NOW });
   return read(connection);
 }
 
@@ -100,7 +118,7 @@ export function deleteConnection(auth: MockAuthState, id: string) {
       );
     }
   }
-  return 'OK';
+  return { message: 'OAuth connection deleted' };
 }
 
 /** Accepts `<host>/hook/authentication/oidc[/<realm>]`; anything else is not a Conduit issuer. */
