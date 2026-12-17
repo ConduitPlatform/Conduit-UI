@@ -207,6 +207,23 @@ export type MockRealmMembership = {
   createdAt: string;
 };
 
+export type MockOAuthConnection = {
+  _id: string;
+  slug: string;
+  displayName: string;
+  type: 'conduit' | 'oidc';
+  issuerUrl: string;
+  clientId: string;
+  /** Never leaves the mock: reads return `hasClientSecret`. */
+  clientSecret: string;
+  scopes: string[];
+  trustEmail: boolean;
+  accountLinking: boolean;
+  enabled: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type MockIdentityMode = 'shared' | 'isolated';
 
 export type MockAuthState = {
@@ -221,6 +238,7 @@ export type MockAuthState = {
   teams: MockTeam[];
   realmSettings: MockRealmSettings[];
   users: MockUser[];
+  connections: MockOAuthConnection[];
   teamMembers: MockTeamMember[];
   memberships: MockRealmMembership[];
   /** Users whose tokens were deleted (force demote, force home-realm move). */

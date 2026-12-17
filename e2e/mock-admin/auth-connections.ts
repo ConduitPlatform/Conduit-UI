@@ -1,0 +1,121 @@
+import { FIXED_NOW } from './constants.ts';
+import { MockHttpError } from './auth-state.ts';
+import type { MockAuthState, MockOAuthConnection } from './types.ts';
+
+/** Conduit OAuth connections: `/authentication/oauth-connections` and its discover route. */
+
+const ROUTER_HOST = 'http://127.0.0.1:3000';
+
+function bad(message: string, status = 400): MockHttpError {
+  return new MockHttpError(status, message);
+}
+
+function record(body: unknown): Record<string, unknown> {
+  return typeof body === 'object' && body !== null
+    ? (body as Record<string, unknown>)
+    : {};
+}
+
+function read(connection: MockOAuthConnection) {
+  const { clientSecret, ...rest } = connection;
+  return {
+    ...rest,
+    hasClientSecret: Boolean(clientSecret),
+    callbackUrl: `${ROUTER_HOST}/hook/authentication/conduit/${connection.slug}`,
+    linkedUsers: 0,
+  };
+}
+
+function find(auth: MockAuthState, id: string): MockOAuthConnection {
+  const connection = auth.connections.find(item => item._id === id);
+  if (!connection) throw bad('Connection not found', 404);
+  return connection;
+}
+
+export function listConnections(auth: MockAuthState) {
+  return {
+    connections: auth.connections.map(item => read(item)),
+    count: auth.connections.length,
+  };
+}
+
+export function createConnection(auth: MockAuthState, body: unknown) {
+  const input = record(body);
+  const slug = typeof input.slug === 'string' ? input.slug : '';
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) throw bad('Invalid slug');
+  if (auth.connections.some(item => item.slug === slug)) {
+    throw new MockHttpError(500, 'Slug is already in use', 'ALREADY_EXISTS');
+  }
+  const connection: MockOAuthConnection = {
+    _id: `65f0000000000000000e${(auth.connections.length + 1)
+      .toString(16)
+      .padStart(3, '0')}`,
+    slug,
+    displayName: String(input.displayName ?? ''),
+    type: 'conduit',
+    issuerUrl: String(input.issuerUrl ?? ''),
+    clientId: String(input.clientId ?? ''),
+    clientSecret:
+      typeof input.clientSecret === 'string' ? input.clientSecret : '',
+    scopes: Array.isArray(input.scopes) ? (input.scopes as string[]) : [],
+    trustEmail: input.trustEmail === true,
+    accountLinking: input.accountLinking === true,
+    enabled: input.enabled !== false,
+    createdAt: FIXED_NOW,
+    updatedAt: FIXED_NOW,
+  };
+  auth.connections.push(connection);
+  return read(connection);
+}
+
+export function updateConnection(
+  auth: MockAuthState,
+  id: string,
+  body: unknown
+) {
+  const connection = find(auth, id);
+  const { slug: _slug, type: _type, ...input } = record(body);
+  Object.assign(connection, input, { updatedAt: FIXED_NOW });
+  return read(connection);
+}
+
+export function deleteConnection(auth: MockAuthState, id: string) {
+  find(auth, id);
+  auth.connections = auth.connections.filter(item => item._id !== id);
+  for (const settings of auth.realmSettings) {
+    const allowed = settings.strategies.connections as
+      | Array<{ connection: string }>
+      | undefined;
+    if (allowed) {
+      settings.strategies.connections = allowed.filter(
+        c => c.connection !== id
+      );
+    }
+  }
+  return 'OK';
+}
+
+/** Accepts `<host>/hook/authentication/oidc[/<realm>]`; anything else is not a Conduit issuer. */
+export function discoverIssuer(body: unknown) {
+  const issuerUrl = String(record(body).issuerUrl ?? '');
+  let url: URL;
+  try {
+    url = new URL(issuerUrl);
+  } catch {
+    throw bad('Issuer URL is not a valid URL');
+  }
+  const match = /^\/hook\/authentication\/oidc(?:\/([^/]+))?\/?$/.exec(
+    url.pathname
+  );
+  if (!match) throw bad('Not a Conduit issuer: discovery document not found');
+  const issuer = `${url.origin}${url.pathname.replace(/\/$/, '')}`;
+  return {
+    issuer,
+    realm: match[1] ?? null,
+    authorizationEndpoint: `${issuer}/authorize`,
+    tokenEndpoint: `${issuer}/token`,
+    userinfoEndpoint: `${issuer}/userinfo`,
+    jwksUri: `${issuer}/jwks`,
+    scopesSupported: ['openid', 'profile', 'email', 'offline_access'],
+  };
+}

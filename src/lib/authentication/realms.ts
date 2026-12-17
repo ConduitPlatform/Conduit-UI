@@ -540,6 +540,8 @@ export type RealmIdentityValues = {
     OAuthProviderKey,
     { enabled: boolean; credentials?: 'inherit' | 'own' }
   >;
+  /** Ids of the Conduit OAuth connections the realm allows. */
+  connections: string[];
 };
 
 /** True when the (masked) server row carries credentials of its own. */
@@ -592,6 +594,7 @@ export function strategiesToIdentityValues(
     metamask: { enabled: strategies?.metamask?.enabled === true },
     biometric: { enabled: strategies?.biometric?.enabled === true },
     oauth,
+    connections: (strategies?.connections ?? []).map(c => c.connection),
   };
 }
 
@@ -600,7 +603,8 @@ export function strategiesToIdentityValues(
  * current server state. OAuth rows carry `enabled` when it changed. Credentials stay
  * untouched (PATCH deep-merges) unless the row says `credentials: 'inherit'` while the
  * server row still has overrides of its own: then all six credential fields are sent as
- * `null` (when it has credentials) and `accountLinking: null` (when it has that override). Typed credential values for `'own'` are not handled here; callers merge
+ * `null` (when it has credentials) and `accountLinking: null` (when it has that override).
+ * `connections` is sent, as the full replacement list, only when the allowed ids changed. Typed credential values for `'own'` are not handled here; callers merge
  * them in through `normalizeRealmSettingsForSave`.
  */
 export function buildStrategiesPatch(
@@ -642,6 +646,16 @@ export function buildStrategiesPatch(
     if (Object.keys(row).length > 0) oauth[provider] = row;
   }
   if (Object.keys(oauth).length > 0) patch.oauth = oauth;
+
+  // The array replaces on PATCH: kept connections carry their stored overrides along.
+  if (before.connections.join() !== next.connections.join()) {
+    patch.connections = next.connections.map(
+      id =>
+        current?.connections?.find(c => c.connection === id) ?? {
+          connection: id,
+        }
+    );
+  }
 
   return patch as RealmStrategiesPatch;
 }

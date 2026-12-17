@@ -430,6 +430,7 @@ export function createAuthState(
           ]
         : []),
     ],
+    connections: [],
     teamMembers: [
       { team: REALM_ACME_ID, user: USER_ALICE_ID, role: 'admin' },
       { team: REALM_ACME_ID, user: USER_BOB_ID, role: 'member' },
@@ -776,6 +777,14 @@ function sanitizeInput(body: unknown): SanitizedInput {
               );
       }
       strategies[key] = clean;
+    }
+    if (body.strategies.connections !== undefined) {
+      if (!Array.isArray(body.strategies.connections)) {
+        throw invalid('strategies.connections must be an array');
+      }
+      strategies.connections = body.strategies.connections.map(item => ({
+        ...(isJson(item) ? item : {}),
+      }));
     }
     if (body.strategies.oauth !== undefined) {
       if (!isJson(body.strategies.oauth)) {

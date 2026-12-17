@@ -495,6 +495,52 @@ describe('credential clearing semantics', () => {
     });
   });
 
+  it('buildStrategiesPatch sends connections only when they changed, keeping stored overrides', () => {
+    const current: RealmStrategies = {
+      local: { enabled: true },
+      username: { enabled: false },
+      magicLink: { enabled: false },
+      phone: { enabled: false },
+      metamask: { enabled: false },
+      biometric: { enabled: false },
+      oauth: {},
+      connections: [
+        { connection: 'c1', accountLinking: true },
+        { connection: 'c2' },
+      ],
+    };
+    const next = strategiesToIdentityValues(current);
+    expect(next.connections).toEqual(['c1', 'c2']);
+    expect(buildStrategiesPatch(current, next)).toEqual({});
+
+    expect(
+      buildStrategiesPatch(current, { ...next, connections: ['c1', 'c3'] })
+    ).toEqual({
+      connections: [
+        { connection: 'c1', accountLinking: true },
+        { connection: 'c3' },
+      ],
+    });
+    expect(buildStrategiesPatch(current, { ...next, connections: [] })).toEqual(
+      { connections: [] }
+    );
+  });
+
+  it('buildStrategiesPatch never sends connections for a backend that does not report them', () => {
+    const current: RealmStrategies = {
+      local: { enabled: true },
+      username: { enabled: false },
+      magicLink: { enabled: false },
+      phone: { enabled: false },
+      metamask: { enabled: false },
+      biometric: { enabled: false },
+      oauth: {},
+    };
+    expect(
+      buildStrategiesPatch(current, strategiesToIdentityValues(current))
+    ).toEqual({});
+  });
+
   it("buildStrategiesPatch sends no credential fields for 'own' or unset", () => {
     const current: RealmStrategies = {
       local: { enabled: true },

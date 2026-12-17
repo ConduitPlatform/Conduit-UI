@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import type { OAuthConnection } from '@/lib/models/OAuth';
 import type { OAuthProviderKey, Realm } from '@/lib/models/Realm';
 import type { Team } from '@/lib/models/Team';
 import { RealmEmptyState } from '@/components/authentication/teams/manageTeam/realm/RealmEmptyState';
@@ -19,6 +20,7 @@ export default function RealmTab({
   globalAccountLinking,
   globalVerificationRequired,
   supportsLinking,
+  connections,
 }: Readonly<{
   team: Team;
   /** Loaded by the page when the team is a realm; null if that read failed. */
@@ -30,6 +32,8 @@ export default function RealmTab({
   globalVerificationRequired?: boolean;
   /** The authentication config reports `teams.realms.identityMode` (linking is supported). */
   supportsLinking?: boolean;
+  /** Conduit OAuth connections; undefined when the backend does not support them. */
+  connections?: OAuthConnection[];
 }>) {
   const [realm, setRealm] = useState<Realm | null>(initialRealm);
   useEffect(() => {
@@ -62,6 +66,7 @@ export default function RealmTab({
           realm={realm}
           globalAccountLinking={globalAccountLinking}
           globalVerificationRequired={globalVerificationRequired}
+          connections={connections}
           onChange={setRealm}
         />
         <RealmPoliciesCard realm={realm} onChange={setRealm} />

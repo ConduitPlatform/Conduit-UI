@@ -30,6 +30,13 @@ import {
   userRealms,
   type Paging,
 } from './auth-state.ts';
+import {
+  createConnection,
+  deleteConnection,
+  discoverIssuer,
+  listConnections,
+  updateConnection,
+} from './auth-connections.ts';
 import { getState } from './state.ts';
 
 /**
@@ -225,6 +232,46 @@ async function route(
     findTeam(auth, match[1]);
     sendJson(response, 200, { invites: [], count: 0 });
     return true;
+  }
+
+  /* Conduit OAuth connections ------------------------------------------------ */
+
+  if (pathname === '/authentication/oauth-connections') {
+    if (method === 'GET') {
+      sendJson(response, 200, listConnections(auth));
+      return true;
+    }
+    if (method === 'POST') {
+      sendJson(response, 200, createConnection(auth, await body(request)));
+      return true;
+    }
+    return false;
+  }
+
+  if (
+    pathname === '/authentication/oauth-connections/discover' &&
+    method === 'POST'
+  ) {
+    sendJson(response, 200, discoverIssuer(await body(request)));
+    return true;
+  }
+
+  if (
+    (match = /^\/authentication\/oauth-connections\/([^/]+)$/.exec(pathname))
+  ) {
+    if (method === 'PATCH') {
+      sendJson(
+        response,
+        200,
+        updateConnection(auth, match[1], await body(request))
+      );
+      return true;
+    }
+    if (method === 'DELETE') {
+      sendJson(response, 200, deleteConnection(auth, match[1]));
+      return true;
+    }
+    return false;
   }
 
   /* Realms ----------------------------------------------------------------- */

@@ -27,6 +27,7 @@ import {
   type OAuthCredentialDraft,
   type OAuthCredentialDrafts,
 } from '@/lib/authentication/realmCredentials';
+import type { OAuthConnection } from '@/lib/models/OAuth';
 import type {
   OAuthProviderKey,
   Realm,
@@ -37,6 +38,7 @@ import {
   OAUTH_PROVIDERS,
 } from '@/components/authentication/teams/manageTeam/realm/realmStrategies.config';
 import { RealmSwitchRow } from '@/components/authentication/teams/manageTeam/realm/RealmSwitchRow';
+import { TrustedRealmsSelect } from '@/components/authentication/teams/manageTeam/realm/TrustedRealmsSelect';
 import { OAuthCredentialsBlock } from '@/components/authentication/teams/manageTeam/realm/OAuthCredentialsBlock';
 
 /** Switch state plus the editable OAuth credential draft of every provider. */
@@ -59,6 +61,7 @@ export function RealmIdentityCard({
   realm,
   globalAccountLinking,
   globalVerificationRequired = false,
+  connections,
   onChange,
 }: Readonly<{
   realm: Realm;
@@ -72,6 +75,8 @@ export function RealmIdentityCard({
    * setting of its own. Absent on the backend means off.
    */
   globalVerificationRequired?: boolean;
+  /** Conduit OAuth connections to choose from; hidden when absent or empty. */
+  connections?: OAuthConnection[];
   onChange: (realm: Realm) => void;
 }>) {
   const router = useRouter();
@@ -257,6 +262,34 @@ export function RealmIdentityCard({
             )}
           </RealmSwitchRow>
         ))}
+        {connections && connections.length > 0 && (
+          <>
+            <Separator />
+            <div className="flex flex-col gap-2">
+              <div className="flex flex-col gap-0.5">
+                <p className="text-sm font-medium">Conduit connections</p>
+                <p className="text-xs text-muted-foreground">
+                  Other Conduit deployments home users can sign in with.
+                </p>
+              </div>
+              <TrustedRealmsSelect
+                value={values.connections}
+                onChange={ids =>
+                  setValue('connections', ids, { shouldDirty: true })
+                }
+                options={connections.map(c => ({
+                  id: c._id,
+                  slug: c.slug,
+                  name: c.displayName,
+                }))}
+                disabled={isSaving}
+                emptySelectionLabel="None allowed"
+                searchPlaceholder="Search connections..."
+                emptyOptionsLabel="No connections found."
+              />
+            </div>
+          </>
+        )}
         {noMethodEnabled && (
           <p
             role="status"
