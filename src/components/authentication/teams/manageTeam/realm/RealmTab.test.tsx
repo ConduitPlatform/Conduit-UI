@@ -9,6 +9,7 @@ import {
 } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { OAuthConnection } from '@/lib/models/OAuth';
 import type { Realm } from '@/lib/models/Realm';
 import type { Team } from '@/lib/models/Team';
 
@@ -274,6 +275,55 @@ describe('RealmTab', () => {
     await waitFor(() => expect(api.updateRealm).toHaveBeenCalledTimes(1));
     expect(api.updateRealm).toHaveBeenCalledWith('t1', {
       strategies: { magicLink: { enabled: true } },
+    });
+  });
+});
+
+describe('RealmTab connections', () => {
+  const connections = [
+    {
+      _id: 'c1',
+      slug: 'acme-sso',
+      displayName: 'Acme SSO',
+    },
+    { _id: 'c2', slug: 'other', displayName: 'Other' },
+  ] as OAuthConnection[];
+
+  it('hides the selector without connections', () => {
+    const { rerender } = render(
+      <RealmTab team={realmTeam} realm={realm} memberCount={12} />
+    );
+    expect(screen.queryByText('Conduit connections')).not.toBeInTheDocument();
+    rerender(
+      <RealmTab
+        team={realmTeam}
+        realm={realm}
+        memberCount={12}
+        connections={[]}
+      />
+    );
+    expect(screen.queryByText('Conduit connections')).not.toBeInTheDocument();
+  });
+
+  it('saves the allowed connections as the full list', async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    render(
+      <RealmTab
+        team={realmTeam}
+        realm={realm}
+        memberCount={12}
+        connections={connections}
+      />
+    );
+    expect(screen.getByText('Conduit connections')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('None allowed'));
+    fireEvent.click(await screen.findByText('acme-sso'));
+    const [save] = screen.getAllByRole('button', { name: 'Save changes' });
+    await waitFor(() => expect(save).toBeEnabled());
+    fireEvent.click(save);
+    await waitFor(() => expect(api.updateRealm).toHaveBeenCalledTimes(1));
+    expect(api.updateRealm).toHaveBeenCalledWith('t1', {
+      strategies: { connections: [{ connection: 'c1' }] },
     });
   });
 });

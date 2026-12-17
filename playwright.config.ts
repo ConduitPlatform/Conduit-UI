@@ -64,6 +64,7 @@ export default defineConfig({
         /settings\.spec\.ts/,
         /realms.*\.spec\.ts/,
         /oauth-server\.spec\.ts/,
+        /oauth-connections\.spec\.ts/,
         /users\.spec\.ts/,
         /session\.spec\.ts/,
         /keyboard\.spec\.ts/,
