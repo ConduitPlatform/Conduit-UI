@@ -62,6 +62,8 @@ export function RealmIdentityCard({
   globalAccountLinking,
   globalVerificationRequired = false,
   connections,
+  connectionsError,
+  connectionsCount,
   onChange,
 }: Readonly<{
   realm: Realm;
@@ -77,6 +79,8 @@ export function RealmIdentityCard({
   globalVerificationRequired?: boolean;
   /** Conduit OAuth connections to choose from; hidden when absent or empty. */
   connections?: OAuthConnection[];
+  connectionsError?: string;
+  connectionsCount?: number;
   onChange: (realm: Realm) => void;
 }>) {
   const router = useRouter();
@@ -151,7 +155,8 @@ export function RealmIdentityCard({
 
   const noMethodEnabled =
     !HOME_STRATEGIES.some(s => values[s.key].enabled) &&
-    !OAUTH_PROVIDERS.some(p => values.oauth[p.key].enabled);
+    !OAUTH_PROVIDERS.some(p => values.oauth[p.key].enabled) &&
+    values.connections.length === 0;
 
   return (
     <Card>
@@ -262,6 +267,11 @@ export function RealmIdentityCard({
             )}
           </RealmSwitchRow>
         ))}
+        {connectionsError && (
+          <p role="alert" className="text-xs text-destructive">
+            Could not load Conduit connections: {connectionsError}
+          </p>
+        )}
         {connections && connections.length > 0 && (
           <>
             <Separator />
@@ -286,7 +296,15 @@ export function RealmIdentityCard({
                 emptySelectionLabel="None allowed"
                 searchPlaceholder="Search connections..."
                 emptyOptionsLabel="No connections found."
+                loadingLabel="Loading connections..."
               />
+              {connectionsCount !== undefined &&
+                connectionsCount > connections.length && (
+                  <p className="text-xs text-muted-foreground">
+                    Showing {connections.length} of {connectionsCount}{' '}
+                    connections.
+                  </p>
+                )}
             </div>
           </>
         )}

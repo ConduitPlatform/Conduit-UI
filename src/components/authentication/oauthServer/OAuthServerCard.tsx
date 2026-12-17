@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { Button } from '@/components/ui/button';
 import {
@@ -21,6 +21,7 @@ import { OAuthClientsTable } from '@/components/authentication/oauthServer/OAuth
 import { ScopeCheckboxes } from '@/components/authentication/oauthServer/ScopeCheckboxes';
 import { formatDuration } from '@/lib/authentication/formatDuration';
 import {
+  ACCESS_TOKEN_LIFETIME_RANGE,
   buildOAuthServerPatch,
   CONSENT_MODE_OPTIONS,
   discoveryUrl,
@@ -54,15 +55,11 @@ export function OAuthServerCard({
   const idPrefix = isRealm ? 'realm-oauth-server' : 'global-oauth-server';
   const { save, isSaving } = useSettingsSave('OAuth server');
 
-  const savedKey = JSON.stringify(settings);
   const defaults = useMemo(
-    () =>
-      toOAuthServerFormValues(
-        JSON.parse(savedKey) as OAuthServerSettings,
-        isRealm
-      ),
-    [savedKey, isRealm]
+    () => toOAuthServerFormValues(settings, isRealm),
+    [settings, isRealm]
   );
+  const [clientCount, setClientCount] = useState(0);
   const form = useForm<OAuthServerFormValues>({
     resolver: rhfZodResolver(oauthServerFormSchema),
     defaultValues: defaults,
@@ -72,6 +69,7 @@ export function OAuthServerCard({
     reset(defaults);
   }, [defaults, reset]);
 
+  const enabled = watch('enabled');
   const offlineAccess = watch('offlineAccess');
   const accessText = formatDuration(watch('accessTokenLifetime') * 1000);
   const refreshText = formatDuration(watch('refreshTokenLifetime') * 1000);
@@ -83,8 +81,6 @@ export function OAuthServerCard({
       action: () => onSave(buildOAuthServerPatch(values, isRealm)),
     });
   };
-
-  const busy = isSaving;
 
   return (
     <Card>
@@ -108,11 +104,20 @@ export function OAuthServerCard({
                   label="Enable OAuth server"
                   description="Needs a login URL. The issuer is fixed the first time the server is enabled."
                   checked={field.value}
-                  disabled={busy}
+                  disabled={isSaving}
                   onCheckedChange={field.onChange}
                 />
               )}
             />
+            {settings.enabled && !enabled && clientCount > 0 && (
+              <p
+                role="status"
+                className="rounded-md bg-callout-warning-muted px-3 py-2 text-xs text-callout-warning-foreground"
+              >
+                Existing applications stop working and their grants are revoked
+                once you save.
+              </p>
+            )}
             {settings.issuer ? (
               <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                 <CopyableValue label="Issuer" value={settings.issuer} />
@@ -138,7 +143,7 @@ export function OAuthServerCard({
               <Input
                 id={`${idPrefix}-login-url`}
                 placeholder="https://login.example.com"
-                disabled={busy}
+                disabled={isSaving}
                 aria-invalid={errors.loginUrl ? true : undefined}
                 {...register('loginUrl')}
               />
@@ -158,7 +163,7 @@ export function OAuthServerCard({
               label="Consent"
               fieldName="consentMode"
               options={CONSENT_MODE_OPTIONS}
-              disabled={busy}
+              disabled={isSaving}
               classNames={{ selectTrigger: 'max-w-64' }}
             />
             <div className="flex flex-col gap-1.5">
@@ -173,7 +178,7 @@ export function OAuthServerCard({
                     value={field.value}
                     onChange={field.onChange}
                     unavailable={offlineAccess ? [] : ['offline_access']}
-                    disabled={busy}
+                    disabled={isSaving}
                   />
                 )}
               />
@@ -191,8 +196,10 @@ export function OAuthServerCard({
                   <Input
                     id={`${idPrefix}-access-lifetime`}
                     type="number"
+                    min={ACCESS_TOKEN_LIFETIME_RANGE.min}
+                    max={ACCESS_TOKEN_LIFETIME_RANGE.max}
                     className="max-w-48"
-                    disabled={busy}
+                    disabled={isSaving}
                     aria-invalid={errors.accessTokenLifetime ? true : undefined}
                     {...register('accessTokenLifetime', {
                       valueAsNumber: true,
@@ -205,7 +212,7 @@ export function OAuthServerCard({
                   )}
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  ID tokens use the same lifetime.
+                  60 to 3600 seconds. ID tokens use the same lifetime.
                 </p>
                 {errors.accessTokenLifetime && (
                   <p role="alert" className="text-xs text-destructive">
@@ -225,7 +232,7 @@ export function OAuthServerCard({
                     id={`${idPrefix}-refresh-lifetime`}
                     type="number"
                     className="max-w-48"
-                    disabled={busy}
+                    disabled={isSaving}
                     aria-invalid={
                       errors.refreshTokenLifetime ? true : undefined
                     }
@@ -258,7 +265,7 @@ export function OAuthServerCard({
                   label="Offline access"
                   description="Issue refresh tokens to applications that request the offline_access scope."
                   checked={field.value}
-                  disabled={busy}
+                  disabled={isSaving}
                   onCheckedChange={field.onChange}
                 />
               )}
@@ -273,7 +280,7 @@ export function OAuthServerCard({
                     label="Allow guests"
                     description="Guests of this realm can sign in to its applications. Off by default: home users only."
                     checked={field.value === true}
-                    disabled={busy}
+                    disabled={isSaving}
                     onCheckedChange={field.onChange}
                   />
                 )}
@@ -284,12 +291,12 @@ export function OAuthServerCard({
             <Button
               type="button"
               variant="ghost"
-              disabled={!formState.isDirty || busy}
+              disabled={!formState.isDirty || isSaving}
               onClick={() => reset(defaults)}
             >
               Reset
             </Button>
-            <Button type="submit" disabled={!formState.isDirty || busy}>
+            <Button type="submit" disabled={!formState.isDirty || isSaving}>
               Save changes
             </Button>
           </CardFooter>
@@ -302,6 +309,7 @@ export function OAuthServerCard({
             <OAuthClientsTable
               realm={realm}
               availableScopes={settings.allowedScopes}
+              onCountChange={setClientCount}
             />
           </CardContent>
         </>

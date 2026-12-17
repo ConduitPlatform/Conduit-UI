@@ -9,11 +9,6 @@ import {
   type RealmOAuthServerSettings,
 } from '@/lib/models/OAuth';
 
-/**
- * Pure logic of the OAuth server admin UI (form schemas, redirect URI validation,
- * request-body shaping). No React, no I/O.
- */
-
 export const CONSENT_MODE_OPTIONS: {
   value: OAuthConsentMode;
   label: string;
@@ -23,8 +18,8 @@ export const CONSENT_MODE_OPTIONS: {
   { value: 'skipFirstParty', label: 'Skip for first-party apps' },
 ];
 
-export const DEFAULT_ACCESS_TOKEN_LIFETIME = 3600;
-export const DEFAULT_REFRESH_TOKEN_LIFETIME = 30 * 86400;
+/** Page size of the application and connection lists. */
+export const OAUTH_LIST_LIMIT = 100;
 
 export const discoveryUrl = (issuer: string) =>
   `${issuer.replace(/\/+$/, '')}/.well-known/openid-configuration`;
@@ -33,19 +28,30 @@ export const discoveryUrl = (issuer: string) =>
 /* Server settings                                                            */
 /* -------------------------------------------------------------------------- */
 
-export function isHttpsUrl(value: string): boolean {
+export const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
+
+/** https, or http for loopback hosts. */
+export function isSecureUrl(value: string): boolean {
   try {
-    return new URL(value).protocol === 'https:';
+    const url = new URL(value);
+    return (
+      url.protocol === 'https:' ||
+      (url.protocol === 'http:' && LOOPBACK_HOSTS.includes(url.hostname))
+    );
   } catch {
     return false;
   }
 }
 
+export const SECURE_URL_MESSAGE =
+  'Enter an https URL (http is only allowed for localhost, 127.0.0.1 and [::1])';
+
+export const ACCESS_TOKEN_LIFETIME_RANGE = { min: 60, max: 3600 };
+
 const seconds = (what: string) =>
   z
     .number({ error: `Enter the ${what} in seconds` })
-    .int('Enter a whole number of seconds')
-    .positive('Must be greater than 0');
+    .int('Enter a whole number of seconds');
 
 export const oauthServerFormSchema = z
   .object({
@@ -53,8 +59,18 @@ export const oauthServerFormSchema = z
     loginUrl: z.string().trim(),
     consentMode: z.enum(['always', 'once', 'skipFirstParty']),
     allowedScopes: z.array(z.enum(OAUTH_SERVER_SCOPES)),
-    accessTokenLifetime: seconds('access token lifetime'),
-    refreshTokenLifetime: seconds('refresh token lifetime'),
+    accessTokenLifetime: seconds('access token lifetime')
+      .min(
+        ACCESS_TOKEN_LIFETIME_RANGE.min,
+        `Must be between ${ACCESS_TOKEN_LIFETIME_RANGE.min} and ${ACCESS_TOKEN_LIFETIME_RANGE.max} seconds`
+      )
+      .max(
+        ACCESS_TOKEN_LIFETIME_RANGE.max,
+        `Must be between ${ACCESS_TOKEN_LIFETIME_RANGE.min} and ${ACCESS_TOKEN_LIFETIME_RANGE.max} seconds`
+      ),
+    refreshTokenLifetime: seconds('refresh token lifetime').positive(
+      'Must be greater than 0'
+    ),
     offlineAccess: z.boolean(),
     /** Realm only: absent for the global issuer. */
     allowGuests: z.boolean().optional(),
@@ -66,11 +82,11 @@ export const oauthServerFormSchema = z
         path: ['loginUrl'],
         message: 'A login URL is required to enable the OAuth server',
       });
-    } else if (value.loginUrl && !isHttpsUrl(value.loginUrl)) {
+    } else if (value.loginUrl && !isSecureUrl(value.loginUrl)) {
       ctx.addIssue({
         code: 'custom',
         path: ['loginUrl'],
-        message: 'Enter an https URL',
+        message: SECURE_URL_MESSAGE,
       });
     }
   });
@@ -124,7 +140,6 @@ export function buildOAuthServerPatch(
 /* Clients                                                                    */
 /* -------------------------------------------------------------------------- */
 
-const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
 const FORBIDDEN_SCHEMES = ['javascript:', 'data:', 'file:', 'vbscript:'];
 
 /** Returns the reason a redirect URI is not acceptable, or `null` if it is. */
@@ -234,10 +249,21 @@ export function buildOAuthClientInput(
     ...values,
     name: values.name.trim(),
     tokenEndpointAuthMethod:
-      values.type === 'public'
-        ? 'none'
-        : values.tokenEndpointAuthMethod === 'none'
-          ? 'client_secret_basic'
-          : values.tokenEndpointAuthMethod,
+      values.type === 'public' ? 'none' : values.tokenEndpointAuthMethod,
   };
+}
+
+/** Only the fields that differ from `client`. The type cannot change after create. */
+export function buildOAuthClientPatch(
+  values: OAuthClientFormValues,
+  client: OAuthClient
+): Partial<Omit<OAuthClientInput, 'type'>> {
+  const { type: _type, ...next } = buildOAuthClientInput(values);
+  const patch: Record<string, unknown> = {};
+  for (const key of Object.keys(next) as (keyof typeof next)[]) {
+    if (JSON.stringify(next[key]) !== JSON.stringify(client[key])) {
+      patch[key] = next[key];
+    }
+  }
+  return patch;
 }

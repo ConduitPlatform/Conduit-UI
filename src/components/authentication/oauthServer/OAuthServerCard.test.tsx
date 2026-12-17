@@ -5,11 +5,13 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OAuthClient, RealmOAuthServerSettings } from '@/lib/models/OAuth';
 
-vi.mock('@/lib/hooks/use-toast', () => ({ toast: vi.fn() }));
+const toast = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/hooks/use-toast', () => ({ toast }));
 
 const api = vi.hoisted(() => ({
   getOAuthClients: vi.fn(),
@@ -141,6 +143,75 @@ describe('OAuthServerCard', () => {
     expect(
       screen.getByText(/only users without a home realm/)
     ).toBeInTheDocument();
+  });
+
+  it('sends only the changed fields and never the type when editing an application', async () => {
+    api.updateOAuthClient.mockResolvedValue(
+      ok({ ...client, name: 'Portal 2' })
+    );
+    render(<OAuthServerCard realm="t1" settings={settings} onSave={vi.fn()} />);
+    await screen.findByText('Portal');
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Portal' }));
+    fireEvent.change(await screen.findByLabelText('Name'), {
+      target: { value: 'Portal 2' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(api.updateOAuthClient).toHaveBeenCalledTimes(1));
+    expect(api.updateOAuthClient).toHaveBeenCalledWith('t1', 'c1', {
+      name: 'Portal 2',
+    });
+    expect(await screen.findByText('Portal 2')).toBeInTheDocument();
+  });
+
+  it('reports a failed delete as such', async () => {
+    api.deleteOAuthClient.mockResolvedValue({
+      ok: false,
+      code: 'INTERNAL',
+      message: 'boom',
+    });
+    render(<OAuthServerCard realm="t1" settings={settings} onSave={vi.fn()} />);
+    await screen.findByText('Portal');
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Portal' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Failed to delete application' })
+      )
+    );
+    expect(screen.getByText('Portal')).toBeInTheDocument();
+  });
+
+  it('warns that turning the server off revokes the applications', async () => {
+    render(<OAuthServerCard realm="t1" settings={settings} onSave={vi.fn()} />);
+    await screen.findByText('Portal');
+    expect(screen.queryByText(/grants are revoked/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('Enable OAuth server'));
+    expect(await screen.findByText(/grants are revoked/)).toBeInTheDocument();
+  });
+
+  it('notes when only some applications are shown', async () => {
+    api.getOAuthClients.mockResolvedValue(
+      ok({ clients: [client], count: 140 })
+    );
+    render(<OAuthServerCard realm="t1" settings={settings} onSave={vi.fn()} />);
+    expect(
+      await screen.findByText('Showing 1 of 140 applications.')
+    ).toBeInTheDocument();
+  });
+
+  it('only offers the scopes the issuer allows', async () => {
+    render(
+      <OAuthServerCard
+        realm="t1"
+        settings={{ ...settings, allowedScopes: ['openid'] }}
+        onSave={vi.fn()}
+      />
+    );
+    await screen.findByText('Portal');
+    fireEvent.click(screen.getByRole('button', { name: /Create application/ }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByLabelText('openid')).toBeInTheDocument();
+    expect(within(dialog).queryByLabelText('profile')).not.toBeInTheDocument();
   });
 
   it('creates an application and shows the secret once', async () => {

@@ -23,22 +23,25 @@ import {
 import { ErrorPre } from '@/components/ui/error-pre';
 import { toast } from '@/lib/hooks/use-toast';
 import { deleteOAuthConnection } from '@/lib/api/authentication/oauth';
-import { formatRealmStrategyCount } from '@/lib/authentication/realms';
+import { formatRealmStrategyCount, plural } from '@/lib/authentication/realms';
 import { ConnectionSheet } from '@/components/authentication/connections/ConnectionSheet';
 import type { OAuthConnection } from '@/lib/models/OAuth';
-
-const plural = (count: number, one: string, many: string) =>
-  `${count} ${count === 1 ? one : many}`;
 
 /** Conduit OAuth: logging in through other Conduit deployments. */
 export function ConnectionsSection({
   connections,
+  count = connections.length,
+  loadError,
   realmCounts,
   realmCountsCapped = false,
   hostUrl,
   reservedSlugs,
 }: Readonly<{
   connections: OAuthConnection[];
+  /** Total on the backend, when more than `connections` were loaded. */
+  count?: number;
+  /** Set when the list could not be loaded. */
+  loadError?: string;
   /** Realms allowing each connection id; omit when realms are not enabled. */
   realmCounts?: Record<string, number>;
   realmCountsCapped?: boolean;
@@ -75,8 +78,15 @@ export function ConnectionsSection({
         </div>
         <Button onClick={() => setSheet({})}>Add connection</Button>
       </div>
+      {loadError && (
+        <p role="alert" className="text-sm text-destructive">
+          Could not load connections: {loadError}
+        </p>
+      )}
       {connections.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No connections yet.</p>
+        !loadError && (
+          <p className="text-sm text-muted-foreground">No connections yet.</p>
+        )
       ) : (
         <div className="grid grid-cols-6 gap-3">
           {connections.map(connection => (
@@ -121,6 +131,11 @@ export function ConnectionsSection({
           ))}
         </div>
       )}
+      {count > connections.length && (
+        <p className="text-xs text-muted-foreground">
+          Showing {connections.length} of {count} connections.
+        </p>
+      )}
       {sheet && (
         <ConnectionSheet
           key={sheet.connection?._id ?? 'new'}
@@ -160,10 +175,11 @@ function deleteWarning(
   connection: OAuthConnection,
   realmCounts?: Record<string, number>
 ): string {
-  const linked = connection.linkedUsers ?? 0;
+  const { linkedUsers } = connection;
   const realms = realmCounts?.[connection._id] ?? 0;
   return [
-    `${plural(linked, 'user is', 'users are')} linked to this connection and will no longer be able to sign in with it.`,
+    linkedUsers !== undefined &&
+      `${plural(linkedUsers, 'user is', 'users are')} linked to this connection and will no longer be able to sign in with it.`,
     realmCounts &&
       `${plural(realms, 'realm allows', 'realms allow')} it and will stop offering it.`,
     'This cannot be undone.',

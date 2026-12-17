@@ -22,6 +22,8 @@ export default function RealmTab({
   globalVerificationRequired,
   supportsLinking,
   connections,
+  connectionsError,
+  connectionsCount,
 }: Readonly<{
   team: Team;
   /** Loaded by the page when the team is a realm; null if that read failed. */
@@ -35,6 +37,10 @@ export default function RealmTab({
   supportsLinking?: boolean;
   /** Conduit OAuth connections; undefined when the backend does not support them. */
   connections?: OAuthConnection[];
+  /** Why the connections could not be loaded, when they failed for another reason than being unsupported. */
+  connectionsError?: string;
+  /** Total number of connections on the backend. */
+  connectionsCount?: number;
 }>) {
   const [realm, setRealm] = useState<Realm | null>(initialRealm);
   useEffect(() => {
@@ -68,6 +74,8 @@ export default function RealmTab({
           globalAccountLinking={globalAccountLinking}
           globalVerificationRequired={globalVerificationRequired}
           connections={connections}
+          connectionsError={connectionsError}
+          connectionsCount={connectionsCount}
           onChange={setRealm}
         />
         <RealmPoliciesCard realm={realm} onChange={setRealm} />

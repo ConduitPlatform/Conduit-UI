@@ -45,12 +45,11 @@ export default async function Strategies() {
     }
   }
 
-  // A failing list means the backend has no connections: the section stays hidden.
+  // NOT_FOUND means the backend has no connections: the section stays hidden.
   const connectionsResult = await getOAuthConnections();
-  const connections = connectionsResult.ok
-    ? connectionsResult.data.connections
-    : undefined;
-  const hostUrl = connections
+  const showConnections =
+    connectionsResult.ok || connectionsResult.code !== 'NOT_FOUND';
+  const hostUrl = showConnections
     ? await getRouterSettings()
         .then(res => res.config.hostUrl)
         .catch(() => undefined)
@@ -94,9 +93,17 @@ export default async function Strategies() {
           />
         ))}
       </div>
-      {connections && (
+      {showConnections && (
         <ConnectionsSection
-          connections={connections}
+          connections={
+            connectionsResult.ok ? connectionsResult.data.connections : []
+          }
+          count={
+            connectionsResult.ok ? connectionsResult.data.count : undefined
+          }
+          loadError={
+            connectionsResult.ok ? undefined : connectionsResult.message
+          }
           realmCounts={
             connectionRealmCounts && Object.fromEntries(connectionRealmCounts)
           }

@@ -59,11 +59,17 @@ export function OAuthClientDialog({
   const { control, watch, reset, handleSubmit, formState } = form;
   useEffect(() => {
     if (open) {
-      reset(
-        client ? toOAuthClientFormValues(client) : DEFAULT_OAUTH_CLIENT_VALUES
-      );
+      const values = client
+        ? toOAuthClientFormValues(client)
+        : DEFAULT_OAUTH_CLIENT_VALUES;
+      reset({
+        ...values,
+        allowedScopes: values.allowedScopes.filter(scope =>
+          availableScopes.includes(scope)
+        ),
+      });
     }
-  }, [open, client, reset]);
+  }, [open, client, availableScopes, reset]);
 
   const isPublic = watch('type') === 'public';
   const urisError =

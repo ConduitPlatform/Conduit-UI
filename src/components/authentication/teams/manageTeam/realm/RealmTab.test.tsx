@@ -305,6 +305,54 @@ describe('RealmTab connections', () => {
     expect(screen.queryByText('Conduit connections')).not.toBeInTheDocument();
   });
 
+  it('does not warn about missing sign-in methods when a connection is allowed', () => {
+    const onlyConnection: Realm = {
+      ...realm,
+      settings: {
+        ...realm.settings,
+        strategies: {
+          ...realm.settings.strategies,
+          local: { enabled: false },
+          oauth: {},
+          connections: [{ connection: 'c1' }],
+        },
+      },
+    };
+    const props = { team: realmTeam, memberCount: 12, connections };
+    const { rerender } = render(<RealmTab {...props} realm={onlyConnection} />);
+    expect(screen.queryByText(/No sign-in method is enabled/)).toBeNull();
+    rerender(
+      <RealmTab
+        {...props}
+        realm={{
+          ...onlyConnection,
+          settings: {
+            ...onlyConnection.settings,
+            strategies: {
+              ...onlyConnection.settings.strategies,
+              connections: [],
+            },
+          },
+        }}
+      />
+    );
+    expect(
+      screen.getByText(/No sign-in method is enabled/)
+    ).toBeInTheDocument();
+  });
+
+  it('shows an inline error when the connections could not be loaded', () => {
+    render(
+      <RealmTab
+        team={realmTeam}
+        realm={realm}
+        memberCount={12}
+        connectionsError="boom"
+      />
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent('boom');
+  });
+
   it('saves the allowed connections as the full list', async () => {
     Element.prototype.scrollIntoView = vi.fn();
     render(

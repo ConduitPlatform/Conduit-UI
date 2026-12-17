@@ -604,8 +604,9 @@ export function strategiesToIdentityValues(
  * untouched (PATCH deep-merges) unless the row says `credentials: 'inherit'` while the
  * server row still has overrides of its own: then all six credential fields are sent as
  * `null` (when it has credentials) and `accountLinking: null` (when it has that override).
- * `connections` is sent, as the full replacement list, only when the allowed ids changed. Typed credential values for `'own'` are not handled here; callers merge
- * them in through `normalizeRealmSettingsForSave`.
+ * `connections` is sent, as the full replacement list, only when the allowed ids changed.
+ * Typed credential values for `'own'` are not handled here; callers merge them in
+ * through `normalizeRealmSettingsForSave`.
  */
 export function buildStrategiesPatch(
   current: Partial<RealmStrategies> | undefined,
@@ -754,7 +755,7 @@ export function effectiveVerificationRequired(
 /* Presentation helpers                                                       */
 /* -------------------------------------------------------------------------- */
 
-const plural = (count: number, one: string, many: string) =>
+export const plural = (count: number, one: string, many: string) =>
   `${count} ${count === 1 ? one : many}`;
 
 /** "12 home users, 3 guests": the effect a realm change has on people. */

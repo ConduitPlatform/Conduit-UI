@@ -2,6 +2,9 @@ export const MOCK_ADMIN_HOST = '127.0.0.1';
 export const MOCK_ADMIN_PORT = 4010;
 export const MOCK_ADMIN_ORIGIN = `http://${MOCK_ADMIN_HOST}:${MOCK_ADMIN_PORT}`;
 
+/** The router's `hostUrl` in the admin config. */
+export const MOCK_ROUTER_HOST_URL = 'http://127.0.0.1:3000';
+
 export const E2E_MASTER_KEY = 'e2e-master-key';
 export const E2E_USERNAME = 'admin';
 export const E2E_PASSWORD = 'admin';

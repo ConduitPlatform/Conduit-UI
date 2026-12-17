@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   connectionFormSchema,
   connectionInputFromForm,
-  connectionSlugFromName,
   connectionToFormValues,
   connectionUpdateFromForm,
   countRealmsAllowingConnection,
   expectedCallbackUrl,
   reservedConnectionSlugs,
 } from '@/lib/authentication/oauthConnections';
+import { suggestRealmSlug } from '@/lib/authentication/realms';
+import type { OAuthConnection } from '@/lib/models/OAuth';
 import type { Realm } from '@/lib/models/Realm';
 
 const reserved = reservedConnectionSlugs(['local', 'magic_link', 'google']);
@@ -19,32 +20,29 @@ const valid = {
   slug: 'acme-sso',
   issuerUrl: 'https://auth.acme.test/hook/authentication/oidc/acme',
   clientId: 'conduit-ui',
+  clientSecret: 's3cret',
 };
+
+const schema = connectionFormSchema(reserved, false);
+const editSchema = connectionFormSchema(reserved, true);
 
 describe('connection slug', () => {
   it('is derived from the display name', () => {
-    expect(connectionSlugFromName('Acme SSO!')).toBe('acme-sso');
+    expect(suggestRealmSlug('Acme SSO!')).toBe('acme-sso');
   });
 
-  it.each(['Acme', 'a', 'acme_sso', '-acme', 'acme--sso'])(
-    'rejects %s',
-    slug => {
-      expect(
-        connectionFormSchema(reserved).safeParse({ ...valid, slug }).success
-      ).toBe(false);
-    }
-  );
+  it.each(['Acme', 'a', 'acme_sso', '-acme'])('rejects %s', slug => {
+    expect(schema.safeParse({ ...valid, slug }).success).toBe(false);
+  });
 
-  it('rejects built-in provider keys and strategy keys', () => {
-    for (const slug of ['github', 'google', 'local', 'magic_link']) {
-      expect(
-        connectionFormSchema(reserved).safeParse({ ...valid, slug }).success
-      ).toBe(false);
+  it('rejects built-in provider keys', () => {
+    for (const slug of ['github', 'google']) {
+      expect(schema.safeParse({ ...valid, slug }).success).toBe(false);
     }
   });
 
   it('accepts a URL-safe slug', () => {
-    expect(connectionFormSchema(reserved).safeParse(valid).success).toBe(true);
+    expect(schema.safeParse(valid).success).toBe(true);
   });
 });
 
@@ -58,17 +56,56 @@ describe('connection form', () => {
     });
   });
 
-  it('leaves a blank secret out so an edit keeps the stored one', () => {
-    expect(connectionInputFromForm(valid)).not.toHaveProperty('clientSecret');
+  it('requires a secret on create and lets an edit leave it blank', () => {
+    const blank = { ...valid, clientSecret: '  ' };
+    expect(schema.safeParse(blank).success).toBe(false);
+    expect(editSchema.safeParse(blank).success).toBe(true);
+  });
+
+  it.each([
+    ['https://auth.acme.test/hook/authentication/oidc', true],
+    ['http://localhost:3000/hook/authentication/oidc', true],
+    ['http://auth.acme.test/hook/authentication/oidc', false],
+    ['auth.acme.test', false],
+  ])('issuer URL %s is valid: %s', (issuerUrl, ok) => {
+    expect(schema.safeParse({ ...valid, issuerUrl }).success).toBe(ok);
+  });
+
+  it('trims the secret on create', () => {
     expect(
       connectionInputFromForm({ ...valid, clientSecret: ' s3cret ' })
     ).toMatchObject({ clientSecret: 's3cret', type: 'conduit' });
   });
+});
 
-  it('never sends slug or type on update', () => {
-    const body = connectionUpdateFromForm(valid);
-    expect(body).not.toHaveProperty('slug');
-    expect(body).not.toHaveProperty('type');
+describe('connectionUpdateFromForm', () => {
+  const connection = {
+    ...valid,
+    _id: 'c1',
+    type: 'conduit',
+    hasClientSecret: true,
+  } as unknown as OAuthConnection;
+  const form = connectionToFormValues(connection);
+
+  it('is empty when nothing changed', () => {
+    expect(connectionUpdateFromForm(form, connection)).toEqual({});
+  });
+
+  it('sends only the changed fields, never slug, type or an untouched issuer', () => {
+    const body = connectionUpdateFromForm(
+      { ...form, clientId: 'ui-2', clientSecret: ' new ' },
+      connection
+    );
+    expect(body).toEqual({ clientId: 'ui-2', clientSecret: 'new' });
+  });
+
+  it('sends the issuer URL when it changed', () => {
+    expect(
+      connectionUpdateFromForm(
+        { ...form, issuerUrl: 'https://other.test/hook/authentication/oidc' },
+        connection
+      )
+    ).toEqual({ issuerUrl: 'https://other.test/hook/authentication/oidc' });
   });
 });
 

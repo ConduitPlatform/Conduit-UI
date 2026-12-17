@@ -1,8 +1,7 @@
 'use client';
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useForm } from 'react-hook-form';
-import { CheckIcon, CopyIcon } from 'lucide-react';
+import { Controller, useForm } from 'react-hook-form';
 import { Button } from '@/components/ui/button';
 import {
   Form,
@@ -13,6 +12,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
+import { CopyButton } from '@/components/ui/copy-button';
 import { Input } from '@/components/ui/input';
 import { PasswordInput } from '@/components/ui/password-input';
 import {
@@ -36,12 +36,12 @@ import {
 import {
   connectionFormSchema,
   connectionInputFromForm,
-  connectionSlugFromName,
   connectionToFormValues,
   connectionUpdateFromForm,
   expectedCallbackUrl,
   type ConnectionFormValues,
 } from '@/lib/authentication/oauthConnections';
+import { plural, suggestRealmSlug } from '@/lib/authentication/realms';
 import type { OAuthConnection, OAuthDiscoveryResult } from '@/lib/models/OAuth';
 
 type Discovery =
@@ -68,12 +68,11 @@ export function ConnectionSheet({
   const [discovering, setDiscovering] = useState(false);
   const [discovery, setDiscovery] = useState<Discovery>();
   const [slugEdited, setSlugEdited] = useState(false);
-  const [copied, setCopied] = useState(false);
   const isEdit = connection !== undefined;
 
   const schema = useMemo(
-    () => connectionFormSchema(reservedSlugs),
-    [reservedSlugs]
+    () => connectionFormSchema(reservedSlugs, isEdit),
+    [reservedSlugs, isEdit]
   );
   const form = useForm<ConnectionFormValues>({
     resolver: rhfZodResolver(schema),
@@ -82,26 +81,27 @@ export function ConnectionSheet({
   });
   const { control, watch, setValue, handleSubmit, formState } = form;
   const slug = watch('slug');
+  const issuerUrl = watch('issuerUrl');
+  const issuerLocked = (connection?.linkedUsers ?? 0) > 0;
   const callbackUrl =
     connection?.callbackUrl ?? expectedCallbackUrl(hostUrl, slug);
 
-  const showError = (title: string, message: string) =>
-    toast({
-      title,
-      description: <ErrorPre>{message}</ErrorPre>,
-      variant: 'destructive',
-    });
-
   const discover = async () => {
     setDiscovering(true);
-    const result = await discoverOAuthIssuer(form.getValues('issuerUrl'));
-    setDiscovery(
-      result.ok
-        ? { status: 'ok', result: result.data }
-        : { status: 'error', message: result.message }
-    );
-    setDiscovering(false);
+    try {
+      const result = await discoverOAuthIssuer(form.getValues('issuerUrl'));
+      setDiscovery(
+        result.ok
+          ? { status: 'ok', result: result.data }
+          : { status: 'error', message: result.message }
+      );
+    } finally {
+      setDiscovering(false);
+    }
   };
+
+  const useDiscoveredIssuer = (issuer: string) =>
+    setValue('issuerUrl', issuer, { shouldValidate: true, shouldDirty: true });
 
   const onSubmit = async (values: ConnectionFormValues) => {
     setPending(true);
@@ -109,7 +109,7 @@ export function ConnectionSheet({
       const result = connection
         ? await updateOAuthConnection(
             connection._id,
-            connectionUpdateFromForm(values)
+            connectionUpdateFromForm(values, connection)
           )
         : await createOAuthConnection(connectionInputFromForm(values));
       if (!result.ok) {
@@ -119,7 +119,11 @@ export function ConnectionSheet({
             message: 'This slug is already taken.',
           });
         } else {
-          showError('Failed to save connection', result.message);
+          toast({
+            title: 'Failed to save connection',
+            description: <ErrorPre>{result.message}</ErrorPre>,
+            variant: 'destructive',
+          });
         }
         return;
       }
@@ -129,13 +133,6 @@ export function ConnectionSheet({
     } finally {
       setPending(false);
     }
-  };
-
-  const copyCallback = async () => {
-    if (!callbackUrl) return;
-    await navigator.clipboard.writeText(callbackUrl);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
   };
 
   return (
@@ -170,13 +167,9 @@ export function ConnectionSheet({
                       onChange={e => {
                         field.onChange(e);
                         if (!isEdit && !slugEdited) {
-                          setValue(
-                            'slug',
-                            connectionSlugFromName(e.target.value),
-                            {
-                              shouldValidate: true,
-                            }
-                          );
+                          setValue('slug', suggestRealmSlug(e.target.value), {
+                            shouldValidate: true,
+                          });
                         }
                       }}
                     />
@@ -227,6 +220,7 @@ export function ConnectionSheet({
                         {...field}
                         placeholder="https://auth.example.com/hook/authentication/oidc/acme"
                         autoComplete="off"
+                        disabled={issuerLocked}
                         onChange={e => {
                           field.onChange(e);
                           setDiscovery(undefined);
@@ -237,6 +231,7 @@ export function ConnectionSheet({
                       type="button"
                       variant="outline"
                       disabled={
+                        issuerLocked ||
                         discovering ||
                         !field.value ||
                         !!formState.errors.issuerUrl
@@ -247,11 +242,16 @@ export function ConnectionSheet({
                     </Button>
                   </div>
                   <FormDescription>
-                    {'<host>/hook/authentication/oidc/<realm>'}, or{' '}
-                    {'<host>/hook/authentication/oidc'} for the global issuer.
+                    {issuerLocked
+                      ? `The issuer URL is locked: ${plural(connection?.linkedUsers ?? 0, 'user is', 'users are')} linked to this connection.`
+                      : '<host>/hook/authentication/oidc/<realm>, or <host>/hook/authentication/oidc for the global issuer.'}
                   </FormDescription>
                   <FormMessage />
-                  <DiscoveryResult discovery={discovery} />
+                  <DiscoveryResult
+                    discovery={discovery}
+                    typedIssuer={issuerUrl}
+                    onUseIssuer={useDiscoveredIssuer}
+                  />
                 </FormItem>
               )}
             />
@@ -288,7 +288,7 @@ export function ConnectionSheet({
                   <FormDescription data-testid="client-secret-state">
                     {connection?.hasClientSecret
                       ? 'A secret is set. Leave blank to keep it.'
-                      : 'Not set.'}
+                      : 'Required.'}
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
@@ -301,31 +301,46 @@ export function ConnectionSheet({
               placeholder="Type a scope and press Enter..."
             />
 
-            <RealmSwitchRow
-              id="connection-trust-email"
-              label="Trust email"
-              description="Treat the email address from this provider as proven."
-              checked={watch('trustEmail')}
-              onCheckedChange={checked =>
-                setValue('trustEmail', checked, { shouldDirty: true })
-              }
+            <Controller
+              control={control}
+              name="trustEmail"
+              render={({ field }) => (
+                <RealmSwitchRow
+                  id="connection-trust-email"
+                  label="Trust email"
+                  description="Treat the email address from this provider as proven."
+                  checked={field.value}
+                  disabled={pending}
+                  onCheckedChange={field.onChange}
+                />
+              )}
             />
-            <RealmSwitchRow
-              id="connection-account-linking"
-              label="Account linking"
-              description="Link sign-ins to an existing account with the same email. Email linking only applies when the remote marks email_verified and the connection is trusted."
-              checked={watch('accountLinking')}
-              onCheckedChange={checked =>
-                setValue('accountLinking', checked, { shouldDirty: true })
-              }
+            <Controller
+              control={control}
+              name="accountLinking"
+              render={({ field }) => (
+                <RealmSwitchRow
+                  id="connection-account-linking"
+                  label="Account linking"
+                  description="Link sign-ins to an existing account with the same email. Email linking only applies when the remote marks email_verified and the connection is trusted."
+                  checked={field.value}
+                  disabled={pending}
+                  onCheckedChange={field.onChange}
+                />
+              )}
             />
-            <RealmSwitchRow
-              id="connection-enabled"
-              label="Enabled"
-              checked={watch('enabled')}
-              onCheckedChange={checked =>
-                setValue('enabled', checked, { shouldDirty: true })
-              }
+            <Controller
+              control={control}
+              name="enabled"
+              render={({ field }) => (
+                <RealmSwitchRow
+                  id="connection-enabled"
+                  label="Enabled"
+                  checked={field.value}
+                  disabled={pending}
+                  onCheckedChange={field.onChange}
+                />
+              )}
             />
 
             <div className="flex flex-col gap-1.5">
@@ -338,19 +353,11 @@ export function ConnectionSheet({
                     aria-label="Callback URL"
                     className="font-mono text-xs"
                   />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    aria-label="Copy callback URL"
-                    onClick={copyCallback}
-                  >
-                    {copied ? (
-                      <CheckIcon className="h-4 w-4" />
-                    ) : (
-                      <CopyIcon className="h-4 w-4" />
-                    )}
-                  </Button>
+                  <CopyButton
+                    value={callbackUrl}
+                    label="Copy callback URL"
+                    className="shrink-0"
+                  />
                 </div>
               ) : (
                 <p className="text-xs text-muted-foreground">
@@ -374,7 +381,17 @@ export function ConnectionSheet({
   );
 }
 
-function DiscoveryResult({ discovery }: Readonly<{ discovery?: Discovery }>) {
+const trimSlashes = (value: string) => value.replace(/\/+$/, '');
+
+function DiscoveryResult({
+  discovery,
+  typedIssuer,
+  onUseIssuer,
+}: Readonly<{
+  discovery?: Discovery;
+  typedIssuer: string;
+  onUseIssuer: (issuer: string) => void;
+}>) {
   if (!discovery) return null;
   if (discovery.status === 'error') {
     return (
@@ -383,31 +400,59 @@ function DiscoveryResult({ discovery }: Readonly<{ discovery?: Discovery }>) {
       </p>
     );
   }
-  const { realm, authorizationEndpoint, tokenEndpoint, userinfoEndpoint } =
-    discovery.result;
+  const {
+    issuer,
+    realm,
+    authorizationEndpoint,
+    tokenEndpoint,
+    userinfoEndpoint,
+  } = discovery.result;
+  const issuerDiffers = trimSlashes(issuer) !== trimSlashes(typedIssuer);
   return (
-    <dl
-      data-testid="discovery-result"
-      className="flex flex-col gap-1 rounded-md border bg-muted/40 p-3 text-xs"
-    >
-      <div>
-        <dt className="font-medium">Remote realm</dt>
-        <dd className="font-mono">{realm ?? 'global'}</dd>
-      </div>
-      <div>
-        <dt className="font-medium">Authorization endpoint</dt>
-        <dd className="break-all font-mono">{authorizationEndpoint}</dd>
-      </div>
-      <div>
-        <dt className="font-medium">Token endpoint</dt>
-        <dd className="break-all font-mono">{tokenEndpoint}</dd>
-      </div>
-      {userinfoEndpoint && (
-        <div>
-          <dt className="font-medium">Userinfo endpoint</dt>
-          <dd className="break-all font-mono">{userinfoEndpoint}</dd>
+    <>
+      {issuerDiffers && (
+        <div
+          role="status"
+          className="flex flex-row items-center justify-between gap-2 rounded-md bg-callout-warning-muted px-3 py-2 text-xs text-callout-warning-foreground"
+        >
+          <span className="break-all">
+            The remote reports the issuer{' '}
+            <span className="font-mono">{issuer}</span>.
+          </span>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="shrink-0"
+            onClick={() => onUseIssuer(issuer)}
+          >
+            Use this issuer
+          </Button>
         </div>
       )}
-    </dl>
+      <dl
+        data-testid="discovery-result"
+        className="flex flex-col gap-1 rounded-md border bg-muted/40 p-3 text-xs"
+      >
+        <div>
+          <dt className="font-medium">Remote realm</dt>
+          <dd className="font-mono">{realm ?? 'global'}</dd>
+        </div>
+        <div>
+          <dt className="font-medium">Authorization endpoint</dt>
+          <dd className="break-all font-mono">{authorizationEndpoint}</dd>
+        </div>
+        <div>
+          <dt className="font-medium">Token endpoint</dt>
+          <dd className="break-all font-mono">{tokenEndpoint}</dd>
+        </div>
+        {userinfoEndpoint && (
+          <div>
+            <dt className="font-medium">Userinfo endpoint</dt>
+            <dd className="break-all font-mono">{userinfoEndpoint}</dd>
+          </div>
+        )}
+      </dl>
+    </>
   );
 }

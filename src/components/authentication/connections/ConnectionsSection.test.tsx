@@ -181,9 +181,95 @@ describe('ConnectionsSection', () => {
     await waitFor(() => expect(api.updateOAuthConnection).toHaveBeenCalled());
     const [id, body] = api.updateOAuthConnection.mock.calls[0];
     expect(id).toBe('c1');
-    expect(body).toMatchObject({ clientId: 'ui-2' });
-    expect(body).not.toHaveProperty('slug');
-    expect(body).not.toHaveProperty('clientSecret');
+    expect(body).toEqual({ clientId: 'ui-2' });
+  });
+
+  it('locks the issuer URL while users are linked', async () => {
+    renderSection();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(await screen.findByLabelText('Issuer URL')).toBeDisabled();
+    expect(screen.getByText(/4 users are linked/)).toBeVisible();
+  });
+
+  it('allows changing the issuer URL without linked users', async () => {
+    renderSection({ connections: [{ ...connection, linkedUsers: 0 }] });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(await screen.findByLabelText('Issuer URL')).toBeEnabled();
+  });
+
+  it('requires a secret to add a connection', async () => {
+    renderSection({ connections: [] });
+    fireEvent.click(screen.getByRole('button', { name: 'Add connection' }));
+    fireEvent.change(await screen.findByLabelText('Display name'), {
+      target: { value: 'Remote Conduit' },
+    });
+    fireEvent.change(screen.getByLabelText('Issuer URL'), {
+      target: { value: 'https://r.test/hook/authentication/oidc' },
+    });
+    fireEvent.change(screen.getByLabelText('Client id'), {
+      target: { value: 'ui' },
+    });
+    const secret = screen.getByLabelText('Client secret');
+    fireEvent.change(secret, { target: { value: 'x' } });
+    fireEvent.change(secret, { target: { value: '' } });
+    expect(await screen.findByText('Client secret is required')).toBeVisible();
+    expect(
+      screen.getAllByRole('button', { name: 'Add connection' }).at(-1)
+    ).toBeDisabled();
+  });
+
+  it('offers the issuer the remote reports when it differs from the typed one', async () => {
+    api.discoverOAuthIssuer.mockResolvedValue({
+      ok: true,
+      data: {
+        issuer: 'https://r.test/hook/authentication/oidc/acme',
+        realm: 'acme',
+        authorizationEndpoint: 'https://r.test/authorize',
+        tokenEndpoint: 'https://r.test/token',
+        jwksUri: 'https://r.test/jwks',
+      },
+    });
+    renderSection({ connections: [] });
+    fireEvent.click(screen.getByRole('button', { name: 'Add connection' }));
+    fireEvent.change(await screen.findByLabelText('Issuer URL'), {
+      target: { value: 'https://r.test/hook/authentication/oidc' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Discover' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Use this issuer' })
+    );
+    await waitFor(() =>
+      expect(screen.getByLabelText('Issuer URL')).toHaveValue(
+        'https://r.test/hook/authentication/oidc/acme'
+      )
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Use this issuer' })
+    ).not.toBeInTheDocument();
+  });
+
+  it('leaves the linked users out of the warning when the backend omits them', async () => {
+    renderSection({
+      connections: [{ ...connection, linkedUsers: undefined }],
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Acme SSO' }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).not.toHaveTextContent('linked');
+    expect(dialog).toHaveTextContent('2 realms allow it');
+  });
+
+  it('notes when only some connections are shown and when the list failed', () => {
+    const { rerender } = renderSection({ count: 120 });
+    expect(screen.getByText('Showing 1 of 120 connections.')).toBeVisible();
+    rerender(
+      <ConnectionsSection
+        connections={[]}
+        loadError="boom"
+        reservedSlugs={[]}
+      />
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent('boom');
+    expect(screen.queryByText('No connections yet.')).not.toBeInTheDocument();
   });
 
   it('warns about linked users and realms before deleting', async () => {

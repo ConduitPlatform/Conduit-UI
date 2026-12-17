@@ -1,40 +1,32 @@
 import { z } from 'zod';
 import { OAUTH_PROVIDER_KEYS, type Realm } from '@/lib/models/Realm';
 import type { OAuthConnection, OAuthConnectionInput } from '@/lib/models/OAuth';
-import { suggestRealmSlug } from '@/lib/authentication/realms';
-
-/** Pure logic of the Conduit OAuth connections UI. No React, no I/O. */
+import { slugSchema } from '@/lib/authentication/realms';
+import {
+  isSecureUrl,
+  SECURE_URL_MESSAGE,
+} from '@/lib/authentication/oauthServer';
 
 export const DEFAULT_CONNECTION_SCOPES = ['openid', 'profile', 'email'];
-
-export const CONNECTION_SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 /** Built-in provider keys a connection slug must not shadow. */
 export const reservedConnectionSlugs = (
   strategyKeys: readonly string[]
 ): string[] => [...new Set([...OAUTH_PROVIDER_KEYS, ...strategyKeys])];
 
-export const connectionSlugFromName = suggestRealmSlug;
-
-export const connectionSlugError = (
-  slug: string,
-  reserved: readonly string[]
-): string | undefined => {
-  if (!CONNECTION_SLUG_PATTERN.test(slug) || slug.length < 2) {
-    return 'Use at least 2 characters: lowercase letters, digits and hyphens.';
-  }
-  if (reserved.includes(slug)) {
-    return 'This slug is used by a built-in provider.';
-  }
-  return undefined;
-};
-
-export const connectionFormSchema = (reserved: readonly string[]) =>
+/** A secret is required to create a connection; on edit a blank one keeps the stored secret. */
+export const connectionFormSchema = (
+  reserved: readonly string[],
+  isEdit: boolean
+) =>
   z
     .object({
       displayName: z.string().trim().min(1, 'Name is required'),
-      slug: z.string(),
-      issuerUrl: z.url('Enter a valid issuer URL'),
+      slug: slugSchema,
+      issuerUrl: z
+        .string()
+        .trim()
+        .refine(isSecureUrl, { error: SECURE_URL_MESSAGE }),
       clientId: z.string().trim().min(1, 'Client id is required'),
       clientSecret: z.string(),
       scopes: z.array(z.string().min(1)),
@@ -43,9 +35,20 @@ export const connectionFormSchema = (reserved: readonly string[]) =>
       enabled: z.boolean(),
     })
     .superRefine((value, ctx) => {
-      const error = connectionSlugError(value.slug, reserved);
-      if (error)
-        ctx.addIssue({ code: 'custom', path: ['slug'], message: error });
+      if (reserved.includes(value.slug)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['slug'],
+          message: 'This slug is used by a built-in provider.',
+        });
+      }
+      if (!isEdit && !value.clientSecret.trim()) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['clientSecret'],
+          message: 'Client secret is required',
+        });
+      }
     });
 
 export type ConnectionFormValues = z.output<
@@ -66,24 +69,41 @@ export const connectionToFormValues = (
   enabled: connection?.enabled ?? true,
 });
 
-/** A blank secret is left out: on edit it keeps the stored one. */
 export const connectionInputFromForm = (
   values: ConnectionFormValues
 ): OAuthConnectionInput => {
-  const { clientSecret, slug, ...rest } = values;
+  const { clientSecret, ...rest } = values;
   return {
     ...rest,
     displayName: values.displayName.trim(),
     clientId: values.clientId.trim(),
-    slug,
     type: 'conduit',
-    ...(clientSecret.trim() ? { clientSecret: clientSecret.trim() } : {}),
+    clientSecret: clientSecret.trim(),
   };
 };
 
-export const connectionUpdateFromForm = (values: ConnectionFormValues) => {
-  const { slug: _slug, type: _type, ...body } = connectionInputFromForm(values);
-  return body;
+/**
+ * Only the fields that changed: the issuer URL is refused once users are linked, so an
+ * untouched one must not be sent. A blank secret keeps the stored one.
+ */
+export const connectionUpdateFromForm = (
+  values: ConnectionFormValues,
+  connection: OAuthConnection
+): Partial<Omit<OAuthConnectionInput, 'slug' | 'type'>> => {
+  const {
+    slug: _slug,
+    type: _type,
+    ...input
+  } = connectionInputFromForm(values);
+  const patch: Record<string, unknown> = {};
+  for (const key of Object.keys(input) as (keyof typeof input)[]) {
+    if (key === 'clientSecret') {
+      if (input.clientSecret) patch.clientSecret = input.clientSecret;
+    } else if (JSON.stringify(input[key]) !== JSON.stringify(connection[key])) {
+      patch[key] = input[key];
+    }
+  }
+  return patch;
 };
 
 /** Where the remote Conduit must redirect to; the backend returns it once saved. */

@@ -34,6 +34,7 @@ export function TrustedRealmsSelect({
   emptySelectionLabel = 'Any home realm',
   searchPlaceholder = 'Search realms...',
   emptyOptionsLabel = 'No other realms found.',
+  loadingLabel = 'Loading realms...',
 }: Readonly<{
   value: string[];
   onChange: (value: string[]) => void;
@@ -43,6 +44,7 @@ export function TrustedRealmsSelect({
   emptySelectionLabel?: string;
   searchPlaceholder?: string;
   emptyOptionsLabel?: string;
+  loadingLabel?: string;
 }>) {
   const [open, setOpen] = useState(false);
   const labelFor = (id: string) =>
@@ -75,7 +77,7 @@ export function TrustedRealmsSelect({
             <CommandInput placeholder={searchPlaceholder} />
             <CommandList>
               <CommandEmpty>
-                {loading ? 'Loading realms...' : emptyOptionsLabel}
+                {loading ? loadingLabel : emptyOptionsLabel}
               </CommandEmpty>
               <CommandGroup>
                 {options.map(option => (

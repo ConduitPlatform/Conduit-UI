@@ -1,5 +1,6 @@
 import {
   FIXED_NOW,
+  MOCK_ROUTER_HOST_URL,
   REALM_ACME_ID,
   REALM_ACME_NAME,
   REALM_ACME_SLUG,
@@ -175,11 +176,11 @@ export function defaultOAuthServer(realm: boolean): MockOAuthServer {
   return {
     enabled: false,
     loginUrl: '',
-    consentMode: 'always',
-    allowedScopes: ['openid', 'profile', 'email'],
-    accessTokenLifetime: 3600,
+    consentMode: 'once',
+    allowedScopes: ['openid', 'profile', 'email', 'offline_access'],
+    accessTokenLifetime: 600,
     refreshTokenLifetime: 2_592_000,
-    offlineAccess: false,
+    offlineAccess: true,
     ...(realm ? { allowGuests: false } : {}),
   };
 }
@@ -354,7 +355,7 @@ export function patchAuthenticationConfig(auth: MockAuthState, body: unknown) {
     auth.config.oauthServer = mergeOAuthServer(
       auth.config.oauthServer as MockOAuthServer,
       oauthServer,
-      'https://conduit.test/oauth'
+      `${MOCK_ROUTER_HOST_URL}/hook/authentication/oidc`
     );
   }
   return authenticationConfig(auth);
@@ -650,7 +651,7 @@ function matchesUserSearch(
 /* Realm settings: merge, masking, secrets                                    */
 /* -------------------------------------------------------------------------- */
 
-const REALM_SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{1,62}$/;
+export const REALM_SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{1,62}$/;
 const SIMPLE_STRATEGIES = [
   'local',
   'username',
@@ -1169,7 +1170,7 @@ export function updateRealm(
     ? mergeOAuthServer(
         stored.oauthServer,
         input.oauthServer,
-        `https://conduit.test/oauth/realms/${team.realm?.slug}`
+        `${MOCK_ROUTER_HOST_URL}/hook/authentication/oidc/${team.realm?.slug}`
       )
     : stored.oauthServer;
   Object.assign(stored, fields, { oauthSecrets: secrets, oauthServer });
@@ -1177,9 +1178,24 @@ export function updateRealm(
   return buildRealm(auth, teamId);
 }
 
+const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
+
+/** https, or http for loopback hosts. */
+export function isSecureUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return (
+      url.protocol === 'https:' ||
+      (url.protocol === 'http:' && LOOPBACK_HOSTS.includes(url.hostname))
+    );
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Merges an `oauthServer` patch: the issuer is read-only and frozen by the first enable,
- * and enabling needs an https login URL.
+ * and enabling needs an https (or loopback http) login URL.
  */
 function mergeOAuthServer(
   current: MockOAuthServer,
@@ -1191,8 +1207,11 @@ function mergeOAuthServer(
     current as unknown as Json,
     writable
   ) as unknown as MockOAuthServer;
-  if (next.enabled && !next.loginUrl.startsWith('https://')) {
+  if (next.enabled && !isSecureUrl(next.loginUrl)) {
     throw invalid('loginUrl must be an https URL to enable the OAuth server');
+  }
+  if (next.accessTokenLifetime < 60 || next.accessTokenLifetime > 3600) {
+    throw invalid('accessTokenLifetime must be between 60 and 3600 seconds');
   }
   if (next.enabled && !next.issuer) next.issuer = issuer;
   return next;
@@ -1285,13 +1304,10 @@ export function updateOAuthClient(
   body: unknown
 ) {
   const client = findOAuthClient(auth, realm, id);
-  const {
-    _id,
-    realm: _realm,
-    clientId,
-    clientSecret,
-    ...patch
-  } = (isJson(body) ? body : {}) as Json;
+  const patch = isJson(body) ? body : {};
+  for (const key of ['_id', 'realm', 'clientId', 'clientSecret', 'type']) {
+    if (key in patch) throw invalid(`${key} cannot be changed`);
+  }
   Object.assign(client, patch, { updatedAt: FIXED_NOW });
   return publicClient(client);
 }

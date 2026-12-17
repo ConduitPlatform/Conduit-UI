@@ -7,6 +7,7 @@ import {
   E2E_TEST_CONTROL_TOKEN,
   E2E_USERNAME,
   FIXED_NOW,
+  MOCK_ROUTER_HOST_URL,
   OPENAI_COMPATIBLE_PROVIDER,
   PRODUCT_SCHEMA_ID,
   REDACTED_SECRET,
@@ -604,7 +605,7 @@ function advanceBackfill(run: MockBackfillRun): MockBackfillRun {
 
 function adminRouterConfig() {
   return {
-    hostUrl: 'http://127.0.0.1:3000',
+    hostUrl: MOCK_ROUTER_HOST_URL,
     transports: { rest: true, graphql: false, sockets: false },
     captcha: { enabled: false, provider: 'recaptcha', secretKey: '' },
     cors: {
@@ -708,6 +709,20 @@ function handleTestControl(
   if (pathname === '/__test__/auth/legacy' && method === 'POST') {
     return readJsonBody(request).then(body => {
       getState().auth.legacyUserAdmin = isRecord(body) && body.legacy === true;
+      sendJson(response, 200, { ok: true });
+      return true;
+    });
+  }
+  if (pathname === '/__test__/auth/linked-users' && method === 'POST') {
+    return readJsonBody(request).then(body => {
+      const connection = getState().auth.connections.find(
+        item => isRecord(body) && item._id === body.id
+      );
+      if (!connection || !isRecord(body)) {
+        sendJson(response, 404, { message: 'Connection not found' });
+        return true;
+      }
+      connection.linkedUsers = Number(body.linkedUsers) || 0;
       sendJson(response, 200, { ok: true });
       return true;
     });

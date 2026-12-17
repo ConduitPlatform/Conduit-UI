@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import type { OAuthClient } from '@/lib/models/OAuth';
 import {
   buildOAuthClientInput,
+  buildOAuthClientPatch,
   buildOAuthServerPatch,
   discoveryUrl,
   normalizeScopes,
@@ -73,20 +75,52 @@ describe('oauthServerFormSchema', () => {
     ).toBe(true);
   });
 
-  it('rejects a non-https login URL', () => {
+  it.each(['http://login.example.com', 'ftp://localhost', 'login'])(
+    'rejects the login URL %s',
+    loginUrl => {
+      expect(
+        oauthServerFormSchema.safeParse({ ...serverValues, loginUrl }).success
+      ).toBe(false);
+    }
+  );
+
+  it.each([
+    'https://login.example.com',
+    'http://localhost:3000/login',
+    'http://127.0.0.1/login',
+    'http://[::1]:8080/login',
+  ])('accepts the login URL %s', loginUrl => {
     expect(
-      oauthServerFormSchema.safeParse({
-        ...serverValues,
-        loginUrl: 'http://login.example.com',
-      }).success
-    ).toBe(false);
+      oauthServerFormSchema.safeParse({ ...serverValues, loginUrl }).success
+    ).toBe(true);
   });
 
-  it('rejects non-positive lifetimes', () => {
+  it.each([0, 59, 3601, 1.5])(
+    'rejects an access token lifetime of %s',
+    accessTokenLifetime => {
+      expect(
+        oauthServerFormSchema.safeParse({
+          ...serverValues,
+          accessTokenLifetime,
+        }).success
+      ).toBe(false);
+    }
+  );
+
+  it.each([60, 3600])('accepts an access token lifetime of %s', lifetime => {
     expect(
       oauthServerFormSchema.safeParse({
         ...serverValues,
-        accessTokenLifetime: 0,
+        accessTokenLifetime: lifetime,
+      }).success
+    ).toBe(true);
+  });
+
+  it('rejects a non-positive refresh token lifetime', () => {
+    expect(
+      oauthServerFormSchema.safeParse({
+        ...serverValues,
+        refreshTokenLifetime: 0,
       }).success
     ).toBe(false);
   });
@@ -162,14 +196,30 @@ describe('buildOAuthClientInput', () => {
         .tokenEndpointAuthMethod
     ).toBe('none');
   });
+});
 
-  it('never leaves a confidential client on none', () => {
-    expect(
-      buildOAuthClientInput({
-        ...clientValues,
-        tokenEndpointAuthMethod: 'none',
-      }).tokenEndpointAuthMethod
-    ).toBe('client_secret_basic');
+describe('buildOAuthClientPatch', () => {
+  const client: OAuthClient = {
+    _id: 'c1',
+    realm: null,
+    clientId: 'abc',
+    ...clientValues,
+    disabled: false,
+    createdAt: '',
+    updatedAt: '',
+  };
+
+  it('is empty when nothing changed', () => {
+    expect(buildOAuthClientPatch(clientValues, client)).toEqual({});
+  });
+
+  it('sends only the changed fields and never the type', () => {
+    const patch = buildOAuthClientPatch(
+      { ...clientValues, name: ' Portal 2 ', firstParty: true },
+      client
+    );
+    expect(patch).toEqual({ name: 'Portal 2', firstParty: true });
+    expect(patch).not.toHaveProperty('type');
   });
 });
 

@@ -9,6 +9,7 @@ import type {
   OAuthConnectionInput,
   OAuthDiscoveryResult,
 } from '@/lib/models/OAuth';
+import { OAUTH_LIST_LIMIT } from '@/lib/authentication/oauthServer';
 
 /** `realm` is a realm team id, or `null` for the global issuer. */
 function clientsPath(realm: string | null) {
@@ -21,7 +22,9 @@ export const getOAuthClients = async (
   realm: string | null
 ): Promise<ActionResult<{ clients: OAuthClient[]; count: number }>> =>
   runAction(async () => {
-    const res = await (await getApiClient()).get(clientsPath(realm));
+    const res = await (
+      await getApiClient()
+    ).get(clientsPath(realm), { params: { skip: 0, limit: OAUTH_LIST_LIMIT } });
     return res.data;
   });
 
@@ -37,7 +40,7 @@ export const createOAuthClient = async (
 export const updateOAuthClient = async (
   realm: string | null,
   id: string,
-  body: Partial<OAuthClientInput>
+  body: Partial<Omit<OAuthClientInput, 'type'>>
 ): Promise<ActionResult<OAuthClient>> =>
   runAction(async () => {
     const res = await (
@@ -71,7 +74,9 @@ export const getOAuthConnections = async (): Promise<
   runAction(async () => {
     const res = await (
       await getApiClient()
-    ).get(`/authentication/oauth-connections`);
+    ).get(`/authentication/oauth-connections`, {
+      params: { skip: 0, limit: OAUTH_LIST_LIMIT },
+    });
     return res.data;
   });
 

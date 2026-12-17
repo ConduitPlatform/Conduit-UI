@@ -19,7 +19,7 @@ export type RevealedOAuthSecret = {
   rotated: boolean;
 };
 
-/** One-time reveal of a client secret, in the style of the security clients dialog. */
+/** One-time reveal of a client secret. */
 export function OAuthSecretDialog({
   secret,
   onClose,

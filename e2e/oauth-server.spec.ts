@@ -1,5 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { recordedRequests, resetMock } from './helpers/mock.ts';
+import {
+  clearRecordedRequests,
+  recordedRequests,
+  resetMock,
+} from './helpers/mock.ts';
 import { REALM_ACME_ID } from './mock-admin/constants.ts';
 
 test.describe('OAuth server', () => {
@@ -26,11 +30,13 @@ test.describe('OAuth server', () => {
       page.getByText('OAuth server saved', { exact: true })
     ).toBeVisible();
     await expect(
-      page.getByText('https://conduit.test/oauth/realms/acme', { exact: true })
+      page.getByText('http://127.0.0.1:3000/hook/authentication/oidc/acme', {
+        exact: true,
+      })
     ).toBeVisible();
     await expect(
       page.getByText(
-        'https://conduit.test/oauth/realms/acme/.well-known/openid-configuration'
+        'http://127.0.0.1:3000/hook/authentication/oidc/acme/.well-known/openid-configuration'
       )
     ).toBeVisible();
     const patches = await recordedRequests({
@@ -75,6 +81,22 @@ test.describe('OAuth server', () => {
       page.getByRole('cell', { name: 'Portal', exact: true })
     ).toBeVisible();
     await expect(page.getByText('secret-')).toHaveCount(0);
+
+    await clearRecordedRequests();
+    await page.getByRole('button', { name: 'Edit Portal' }).click();
+    await page.getByRole('dialog').getByLabel('Name').fill('Portal 2');
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Save' })
+      .click();
+    await expect(
+      page.getByText('Application saved', { exact: true })
+    ).toBeVisible();
+    await expect(
+      page.getByRole('cell', { name: 'Portal 2', exact: true })
+    ).toBeVisible();
+    const edits = await recordedRequests({ method: 'PATCH' });
+    expect(edits.map(request => request.body)).toEqual([{ name: 'Portal 2' }]);
   });
 
   test('configures the global issuer', async ({ page }) => {
@@ -91,7 +113,9 @@ test.describe('OAuth server', () => {
       page.getByText('OAuth server saved', { exact: true })
     ).toBeVisible();
     await expect(
-      page.getByText('https://conduit.test/oauth', { exact: true })
+      page.getByText('http://127.0.0.1:3000/hook/authentication/oidc', {
+        exact: true,
+      })
     ).toBeVisible();
     const patches = await recordedRequests({
       method: 'PATCH',

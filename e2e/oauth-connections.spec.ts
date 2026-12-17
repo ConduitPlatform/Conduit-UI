@@ -4,6 +4,7 @@ import {
   inspectAuth,
   recordedRequests,
   resetMock,
+  setConnectionLinkedUsers,
 } from './helpers/mock.ts';
 import { REALM_ACME_ID } from './mock-admin/constants.ts';
 
@@ -38,7 +39,9 @@ test.describe('Conduit OAuth connections', () => {
       .getByRole('dialog')
       .getByRole('button', { name: 'Add connection' })
       .click();
-    await expect(page.getByText('Connection added')).toBeVisible();
+    await expect(
+      page.getByText('Connection added', { exact: true })
+    ).toBeVisible();
     await expect(page.getByText(ISSUER, { exact: true })).toBeVisible();
     await expect(page.getByText('Allowed by 0 realms')).toBeVisible();
 
@@ -94,5 +97,44 @@ test.describe('Conduit OAuth connections', () => {
     await page.getByLabel('Issuer URL').fill('https://nope.test/foo');
     await page.getByRole('button', { name: 'Discover' }).click();
     await expect(page.getByRole('alert')).toContainText('Not a Conduit issuer');
+  });
+
+  test('edits a connection sending only what changed, and locks the issuer once users are linked', async ({
+    page,
+  }) => {
+    await resetMock('realms');
+    await page.goto('/authentication/strategies');
+    await page.getByRole('button', { name: 'Add connection' }).click();
+    await page.getByLabel('Display name').fill('Remote Acme');
+    await page.getByLabel('Issuer URL').fill(ISSUER);
+    await page.getByLabel('Client id').fill('conduit-ui');
+    await page.getByLabel('Client secret').fill('remote-secret');
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Add connection' })
+      .click();
+    await expect(
+      page.getByText('Connection added', { exact: true })
+    ).toBeVisible();
+    const { connections } = await inspectAuth<{
+      connections: Array<{ _id: string }>;
+    }>();
+    await setConnectionLinkedUsers(connections[0]._id, 3);
+
+    await page.reload();
+    await page.getByRole('button', { name: 'Edit', exact: true }).click();
+    await expect(page.getByLabel('Issuer URL')).toBeDisabled();
+    await expect(page.getByText(/3 users are linked/)).toBeVisible();
+    await page.getByLabel('Client id').fill('conduit-ui-2');
+
+    await clearRecordedRequests();
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(
+      page.getByText('Connection saved', { exact: true })
+    ).toBeVisible();
+    const patches = await recordedRequests({ method: 'PATCH' });
+    expect(patches.map(request => request.body)).toEqual([
+      { clientId: 'conduit-ui-2' },
+    ]);
   });
 });

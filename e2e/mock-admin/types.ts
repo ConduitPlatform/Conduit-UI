@@ -252,6 +252,8 @@ export type MockOAuthConnection = {
   trustEmail: boolean;
   accountLinking: boolean;
   enabled: boolean;
+  /** Users with a linked identity; the issuer URL is locked while above 0. */
+  linkedUsers: number;
   createdAt: string;
   updatedAt: string;
 };
