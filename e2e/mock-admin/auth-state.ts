@@ -51,16 +51,12 @@ function isJson(value: unknown): value is Json {
 /* Errors                                                                     */
 /* -------------------------------------------------------------------------- */
 
-/**
- * `conduitCode` travels in the body. Hermes maps ALREADY_EXISTS and
- * FAILED_PRECONDITION to HTTP 500, so the codes the contract lists as 409/412 are
- * served as 500 here: clients must key on the body, never on the status.
- */
+/** `conduitCode` travels in the body: clients key on it, never on the status. */
 const CONDUIT_ERRORS = {
   REALM_NOT_FOUND: { status: 404, message: 'Realm not found' },
-  REALM_SLUG_TAKEN: { status: 500, message: 'Realm slug is already in use' },
+  REALM_SLUG_TAKEN: { status: 409, message: 'Realm slug is already in use' },
   REALM_HAS_HOME_USERS: {
-    status: 500,
+    status: 412,
     message: 'Realm still has home users',
   },
   REALM_NESTED: { status: 400, message: 'Realms cannot be nested' },
@@ -69,12 +65,12 @@ const CONDUIT_ERRORS = {
     message: "This realm does not allow guests from this user's home realm",
   },
   HOME_USER_REMOVAL: {
-    status: 500,
+    status: 412,
     message: 'Home users cannot be removed from their home realm',
   },
-  REALMS_DISABLED: { status: 500, message: 'Realms are disabled' },
+  REALMS_DISABLED: { status: 412, message: 'Realms are disabled' },
   FAILED_PRECONDITION: {
-    status: 500,
+    status: 412,
     message: 'Precondition failed',
   },
   OAUTH_SERVER_NOT_ENABLED: {
