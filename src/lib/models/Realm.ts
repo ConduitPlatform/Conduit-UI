@@ -1,3 +1,7 @@
+import type {
+  RealmConnection,
+  RealmOAuthServerSettings,
+} from '@/lib/models/OAuth';
 import type { Team } from '@/lib/models/Team';
 
 /**
@@ -65,6 +69,8 @@ export type RealmStrategies = {
   metamask: { enabled: boolean };
   biometric: { enabled: boolean };
   oauth: Partial<Record<OAuthProviderKey, RealmOAuthStrategy>>;
+  /** Conduit OAuth connections this realm allows. Absent on backends without them. */
+  connections?: RealmConnection[];
 };
 
 export type RealmPolicies = {
@@ -126,6 +132,8 @@ export type RealmSettings = {
   policies: RealmPolicies;
   /** Absent on backends that predate account linking (treated as the defaults). */
   linking?: RealmLinking;
+  /** Absent on backends without the OAuth server. */
+  oauthServer?: RealmOAuthServerSettings;
   createdAt: string;
   updatedAt: string;
 };
@@ -180,6 +188,8 @@ export type RealmStrategiesPatch = Omit<
     verificationRequired?: boolean | null;
   };
   oauth?: Partial<Record<OAuthProviderKey, RealmOAuthPatch>>;
+  /** Replaces the whole list. */
+  connections?: RealmConnection[];
 };
 
 /** Settings fields shared by the promote (POST) and update (PATCH) request bodies. */
@@ -190,6 +200,8 @@ export type RealmSettingsPayload = {
   policies?: DeepPartial<RealmPolicies>;
   registration?: Partial<RealmRegistration>;
   linking?: Partial<RealmLinking>;
+  /** `issuer` is read-only and ignored. */
+  oauthServer?: Partial<Omit<RealmOAuthServerSettings, 'issuer'>>;
 };
 
 /** Body of `POST /authentication/teams/:teamId/realm`. The server fills anything omitted. */
