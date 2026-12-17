@@ -6,12 +6,15 @@ import {
   addTeamMembers,
   authenticationConfig,
   buildRealm,
+  createOAuthClient,
   createTeam,
+  deleteOAuthClient,
   createUser,
   deleteTeam,
   demoteRealm,
   findTeam,
   findUser,
+  listOAuthClients,
   listRealmMembers,
   listRealms,
   listTeamMembers,
@@ -25,6 +28,8 @@ import {
   promoteTeam,
   removeGuest,
   removeTeamMembers,
+  rotateOAuthClientSecret,
+  updateOAuthClient,
   updateRealm,
   updateTeam,
   userRealms,
@@ -225,6 +230,48 @@ async function route(
     findTeam(auth, match[1]);
     sendJson(response, 200, { invites: [], count: 0 });
     return true;
+  }
+
+  /* OAuth clients (global issuer, then realm issuers) ------------------------- */
+
+  if (
+    (match =
+      /^\/authentication\/(?:realms\/([^/]+)\/)?oauth-clients(?:\/([^/]+)(\/rotate-secret)?)?$/.exec(
+        pathname
+      ))
+  ) {
+    const realm = match[1] ?? null;
+    const id = match[2];
+    if (!id && method === 'GET') {
+      sendJson(response, 200, listOAuthClients(auth, realm));
+      return true;
+    }
+    if (!id && method === 'POST') {
+      sendJson(
+        response,
+        200,
+        createOAuthClient(auth, realm, await body(request))
+      );
+      return true;
+    }
+    if (id && match[3] && method === 'POST') {
+      sendJson(response, 200, rotateOAuthClientSecret(auth, realm, id));
+      return true;
+    }
+    if (id && !match[3] && method === 'PATCH') {
+      sendJson(
+        response,
+        200,
+        updateOAuthClient(auth, realm, id, await body(request))
+      );
+      return true;
+    }
+    if (id && !match[3] && method === 'DELETE') {
+      deleteOAuthClient(auth, realm, id);
+      sendJson(response, 200, {});
+      return true;
+    }
+    return false;
   }
 
   /* Realms ----------------------------------------------------------------- */
