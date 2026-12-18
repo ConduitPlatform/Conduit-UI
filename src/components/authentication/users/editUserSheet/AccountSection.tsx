@@ -77,7 +77,7 @@ export function AccountSection({
     defaultValues: { email: '', verified: true },
   });
   const busy = status === 'confirming' || status === 'saving';
-  const hasEmail = user.email.trim() !== '';
+  const hasEmail = (user.email ?? '').trim() !== '';
   // The backend counts 2FA without an authenticator method as SMS.
   const smsTwoFa = user.hasTwoFA && user.twoFaMethod !== 'authenticator';
   const patchOptions = { changesOnly: patchesOnlySentFields(capabilities) };
@@ -185,7 +185,11 @@ export function AccountSection({
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-sm text-muted-foreground">Email</p>
-            <p className="truncate text-sm">{user.email}</p>
+            <p className="truncate text-sm">
+              {user.email || (
+                <span className="text-muted-foreground">No email</span>
+              )}
+            </p>
           </div>
           <Button
             type="button"

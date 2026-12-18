@@ -2,7 +2,8 @@ import type { RealmMembershipType } from '@/lib/models/Realm';
 
 export type User = {
   _id: string;
-  email: string;
+  /** Absent for users who signed up through an untrusted or unverified connection. */
+  email?: string;
   username?: string;
   google?: AuthProviderBase;
   facebook?: AuthProviderBase;

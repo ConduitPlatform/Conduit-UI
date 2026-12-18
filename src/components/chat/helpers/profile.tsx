@@ -16,7 +16,7 @@ export const Profile = ({
   user: User;
   logs: ParticipantsLogs[];
 }) => {
-  const initials = user.email.slice(0, 2).toUpperCase();
+  const initials = (user.email || user._id).slice(0, 2).toUpperCase();
   return (
     <HoverCard>
       <HoverCardTrigger asChild>

@@ -1251,10 +1251,12 @@ function mergeOAuthServer(
       realm ? 'REALM_SETTINGS_INVALID' : 'AUTH_CONFIG_INVALID',
       message
     );
-  // The backend silently ignores rate limits on a realm.
-  const { issuer: _ignored, ...rest } = patch;
-  const { rateLimits: _rateLimits, ...realmWritable } = rest;
-  const writable = realm ? realmWritable : rest;
+  const { issuer: _ignored, ...writable } = patch;
+  if (realm && writable.rateLimits !== undefined) {
+    throw refuse(
+      'oauthServer.rateLimits is only available on the global configuration'
+    );
+  }
   const next = deepMergeClearing(
     current as unknown as Json,
     writable

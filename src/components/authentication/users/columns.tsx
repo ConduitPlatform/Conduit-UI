@@ -214,8 +214,8 @@ function actionsColumn(
       } = useUserActions();
       const nextVerified = !user.isVerified;
       const verifyLabel = nextVerified
-        ? `Verify ${user.email}`
-        : `Unverify ${user.email}`;
+        ? `Verify ${user.email || user._id}`
+        : `Unverify ${user.email || user._id}`;
 
       return (
         <div className="flex flex-row">
