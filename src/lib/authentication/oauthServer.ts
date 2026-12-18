@@ -260,19 +260,22 @@ export const toOAuthClientFormValues = (
   allowedScopes: client.allowedScopes,
   tokenEndpointAuthMethod: client.tokenEndpointAuthMethod,
   firstParty: client.firstParty,
-  requirePkce: client.requirePkce,
+  requirePkce: client.requirePkce !== false,
 });
 
 /** Public clients have no secret: their auth method is `none` and PKCE is required. */
 export function buildOAuthClientInput(
   values: OAuthClientFormValues
 ): OAuthClientInput {
+  const { requirePkce, ...rest } = values;
   return {
-    ...values,
+    ...rest,
     name: values.name.trim(),
     tokenEndpointAuthMethod:
       values.type === 'public' ? 'none' : values.tokenEndpointAuthMethod,
-    requirePkce: values.type === 'public' || values.requirePkce,
+    ...(values.type === 'confidential' && !requirePkce
+      ? { requirePkce: false }
+      : {}),
   };
 }
 
@@ -283,7 +286,12 @@ export function buildOAuthClientPatch(
 ): Partial<Omit<OAuthClientInput, 'type'>> {
   const { type: _type, ...next } = buildOAuthClientInput(values);
   const patch: Record<string, unknown> = {};
+  const requirePkce = next.requirePkce ?? true;
+  if (requirePkce !== (client.requirePkce ?? true)) {
+    patch.requirePkce = requirePkce;
+  }
   for (const key of Object.keys(next) as (keyof typeof next)[]) {
+    if (key === 'requirePkce') continue;
     if (JSON.stringify(next[key]) !== JSON.stringify(client[key])) {
       patch[key] = next[key];
     }

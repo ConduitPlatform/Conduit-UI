@@ -264,6 +264,10 @@ export function OAuthClientsTable({
                     {client.firstParty && (
                       <Badge variant="secondary">First-party</Badge>
                     )}
+                    {client.type === 'confidential' &&
+                      client.requirePkce === false && (
+                        <Badge variant="outline">PKCE off</Badge>
+                      )}
                   </div>
                 </TableCell>
                 <TableCell>

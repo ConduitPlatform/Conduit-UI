@@ -272,6 +272,46 @@ describe('Realms block in the authentication settings', () => {
   });
 });
 
+describe('OAuth server on the settings page', () => {
+  it('never sends oauthServer when saving the main settings form', async () => {
+    const limit = { maxRequests: 10, resetInterval: 60 };
+    const data = {
+      ...configWith(isolatedRealms),
+      oauthServer: {
+        enabled: true,
+        issuer: 'https://c.example.com/hook/authentication/oidc',
+        loginUrl: 'https://login.example.com',
+        consentMode: 'once',
+        allowedScopes: ['openid'],
+        accessTokenLifetime: 600,
+        refreshTokenLifetime: 2592000,
+        offlineAccess: false,
+        rateLimits: Object.fromEntries(
+          [
+            'authorize',
+            'resume',
+            'token',
+            'userinfo',
+            'revoke',
+            'request',
+            'connectionInit',
+            'connectionCallback',
+          ].map(key => [key, limit])
+        ),
+      },
+    } as unknown as AuthenticationConfig;
+    render(<AuthenticationSettings data={data} />);
+    openTeamsAndEdit();
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await waitFor(() =>
+      expect(api.updateAuthenticationSettings).toHaveBeenCalledTimes(1)
+    );
+    expect(
+      api.updateAuthenticationSettings.mock.calls[0][0]
+    ).not.toHaveProperty('oauthServer');
+  });
+});
+
 const signing = {
   kid: 'kid-1',
   publicKey: 'pub',

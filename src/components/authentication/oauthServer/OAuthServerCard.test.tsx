@@ -299,7 +299,6 @@ describe('OAuthServerCard', () => {
       allowedScopes: ['openid', 'profile', 'email'],
       tokenEndpointAuthMethod: 'client_secret_basic',
       firstParty: false,
-      requirePkce: true,
     });
     expect(await screen.findByText('s3cret')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: "I've copied it" }));
@@ -326,12 +325,12 @@ describe('OAuthServerCard', () => {
       />
     );
     expect(
-      screen.queryByRole('button', { name: 'Rotate signing keys' })
+      screen.queryByRole('button', { name: 'Rotate OIDC signing keys' })
     ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Reset issuer' }));
     const dialog = await screen.findByRole('alertdialog');
     expect(
-      within(dialog).getByText(/Every relying party must be reconfigured/)
+      within(dialog).getByText(/revoked even if the host URL has not changed/)
     ).toBeInTheDocument();
     expect(api.resetOAuthIssuer).not.toHaveBeenCalled();
     fireEvent.click(
@@ -340,7 +339,10 @@ describe('OAuthServerCard', () => {
     await waitFor(() => expect(onIssuerReset).toHaveBeenCalledTimes(1));
     expect(api.resetOAuthIssuer).toHaveBeenCalledWith('t1');
     expect(toast).toHaveBeenCalledWith(
-      expect.objectContaining({ description: '3 grants revoked.' })
+      expect.objectContaining({
+        description:
+          'New issuer https://new.example.com/acme. 3 grants revoked.',
+      })
     );
   });
 
@@ -374,7 +376,75 @@ describe('OAuthServerCard', () => {
     expect(onIssuerReset).not.toHaveBeenCalled();
   });
 
-  it('hides the issuer actions until the server has an issuer', () => {
+  it('says so when the reset leaves the issuer unchanged', async () => {
+    api.resetOAuthIssuer.mockResolvedValue(
+      ok({
+        issuer: settings.issuer,
+        previousIssuer: settings.issuer,
+        revokedGrants: 1,
+      })
+    );
+    render(
+      <OAuthServerCard
+        realm={null}
+        settings={settings}
+        onSave={vi.fn()}
+        onIssuerReset={vi.fn()}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Reset issuer' }));
+    fireEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Reset issuer',
+      })
+    );
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          description: 'The issuer is unchanged. 1 grant revoked.',
+        })
+      )
+    );
+  });
+
+  it('tells the user to reload when the refresh after a reset fails', async () => {
+    api.resetOAuthIssuer.mockResolvedValue(
+      ok({
+        issuer: 'https://n.example.com',
+        previousIssuer: 'x',
+        revokedGrants: 0,
+      })
+    );
+    render(
+      <OAuthServerCard
+        realm="t1"
+        settings={settings}
+        onSave={vi.fn()}
+        onIssuerReset={vi.fn().mockRejectedValue(new Error('boom'))}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Reset issuer' }));
+    fireEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Reset issuer',
+      })
+    );
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title:
+            'Issuer reset, but the settings could not be reloaded. Reload the page.',
+        })
+      )
+    );
+  });
+
+  it('offers key rotation on the global card before any issuer exists', async () => {
+    api.rotateOidcSigningKeys.mockResolvedValue({
+      ok: false,
+      code: 'OAUTH_SERVER_NOT_APPLICABLE',
+      message: 'no keys',
+    });
     render(
       <OAuthServerCard
         realm={null}
@@ -386,8 +456,37 @@ describe('OAuthServerCard', () => {
     expect(
       screen.queryByRole('button', { name: 'Reset issuer' })
     ).not.toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Rotate OIDC signing keys' })
+    );
+    fireEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Rotate',
+      })
+    );
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: 'No signing keys yet. Enable an OAuth server first.',
+        })
+      )
+    );
+  });
+
+  it('hides the issuer actions of a realm until it has an issuer', () => {
+    render(
+      <OAuthServerCard
+        realm="t1"
+        settings={{ ...settings, issuer: undefined }}
+        onSave={vi.fn()}
+        onIssuerReset={vi.fn()}
+      />
+    );
     expect(
-      screen.queryByRole('button', { name: 'Rotate signing keys' })
+      screen.queryByRole('button', { name: 'Reset issuer' })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Rotate OIDC signing keys' })
     ).not.toBeInTheDocument();
   });
 
@@ -404,7 +503,7 @@ describe('OAuthServerCard', () => {
       />
     );
     fireEvent.click(
-      screen.getByRole('button', { name: 'Rotate signing keys' })
+      screen.getByRole('button', { name: 'Rotate OIDC signing keys' })
     );
     fireEvent.click(
       within(await screen.findByRole('alertdialog')).getByRole('button', {
@@ -415,7 +514,7 @@ describe('OAuthServerCard', () => {
       expect(api.rotateOidcSigningKeys).toHaveBeenCalledWith(false)
     );
     expect(toast).toHaveBeenCalledWith(
-      expect.objectContaining({ title: 'Signing keys rotated' })
+      expect.objectContaining({ title: 'OIDC signing keys rotated' })
     );
   });
 
@@ -436,7 +535,7 @@ describe('OAuthServerCard', () => {
       />
     );
     fireEvent.click(
-      screen.getByRole('button', { name: 'Rotate signing keys' })
+      screen.getByRole('button', { name: 'Rotate OIDC signing keys' })
     );
     fireEvent.click(
       within(await screen.findByRole('alertdialog')).getByRole('button', {

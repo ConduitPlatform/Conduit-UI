@@ -42,7 +42,6 @@ import { rhfZodResolver } from '@/lib/zod-form';
  * Conduit as an OAuth/OIDC provider for one issuer. `realm` is a realm team id, or `null`
  * for the global issuer. The parent owns the persistence (`onSave` throws on failure) and
  * feeds the saved settings back, so the issuer shows up after the first enable.
- * `onIssuerReset` refreshes them after the issuer was reset.
  */
 export function OAuthServerCard({
   realm,
@@ -59,9 +58,14 @@ export function OAuthServerCard({
   const idPrefix = isRealm ? 'realm-oauth-server' : 'global-oauth-server';
   const { save, isSaving } = useSettingsSave('OAuth server');
 
+  // Keyed on the values, not the identity: a refresh after saving a sibling card must not
+  // discard unsaved edits here.
+  const defaultsKey = JSON.stringify(
+    toOAuthServerFormValues(settings, isRealm)
+  );
   const defaults = useMemo(
-    () => toOAuthServerFormValues(settings, isRealm),
-    [settings, isRealm]
+    () => JSON.parse(defaultsKey) as OAuthServerFormValues,
+    [defaultsKey]
   );
   const [clientCount, setClientCount] = useState(0);
   const form = useForm<OAuthServerFormValues>({
@@ -131,16 +135,19 @@ export function OAuthServerCard({
                     value={discoveryUrl(settings.issuer)}
                   />
                 </div>
-                <OAuthIssuerActions
-                  realm={realm}
-                  onIssuerReset={onIssuerReset}
-                />
               </>
             ) : (
               <p className="text-xs text-muted-foreground">
                 The issuer and discovery URL appear here once the server is
                 enabled and saved.
               </p>
+            )}
+            {(settings.issuer || !isRealm) && (
+              <OAuthIssuerActions
+                realm={realm}
+                hasIssuer={Boolean(settings.issuer)}
+                onIssuerReset={onIssuerReset}
+              />
             )}
             <Separator />
             <div className="flex flex-col gap-1.5">

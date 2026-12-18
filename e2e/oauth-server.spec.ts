@@ -163,7 +163,7 @@ test.describe('OAuth server', () => {
     await clearRecordedRequests();
     await page.getByRole('button', { name: 'Reset issuer' }).click();
     await expect(page.getByRole('alertdialog')).toContainText(
-      'Every relying party must be reconfigured'
+      'All grants are revoked even if the host URL has not changed'
     );
     await page
       .getByRole('alertdialog')
@@ -177,13 +177,15 @@ test.describe('OAuth server', () => {
       })
     ).toHaveLength(1);
 
-    await page.getByRole('button', { name: 'Rotate signing keys' }).click();
+    await page
+      .getByRole('button', { name: 'Rotate OIDC signing keys' })
+      .click();
     await page
       .getByRole('alertdialog')
       .getByRole('button', { name: 'Rotate', exact: true })
       .click();
     await expect(
-      page.getByText('Signing keys rotated', { exact: true })
+      page.getByText('OIDC signing keys rotated', { exact: true })
     ).toBeVisible();
   });
 });

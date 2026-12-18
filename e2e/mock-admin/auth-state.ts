@@ -89,8 +89,8 @@ const CONDUIT_ERRORS = {
   OAUTH_CLIENT_NOT_FOUND: { status: 404, message: 'OAuth client not found' },
   OAUTH_CLIENT_INVALID: { status: 400, message: 'Invalid OAuth client' },
   OAUTH_CLIENT_NOT_CONFIDENTIAL: {
-    status: 400,
-    message: 'Only confidential clients have a secret',
+    status: 412,
+    message: 'Public OAuth clients have no secret',
   },
   REALM_SETTINGS_INVALID: { status: 400, message: 'Invalid realm settings' },
   AUTH_CONFIG_INVALID: { status: 400, message: 'Invalid configuration' },
@@ -1251,7 +1251,10 @@ function mergeOAuthServer(
       realm ? 'REALM_SETTINGS_INVALID' : 'AUTH_CONFIG_INVALID',
       message
     );
-  const { issuer: _ignored, ...writable } = patch;
+  // The backend silently ignores rate limits on a realm.
+  const { issuer: _ignored, ...rest } = patch;
+  const { rateLimits: _rateLimits, ...realmWritable } = rest;
+  const writable = realm ? realmWritable : rest;
   const next = deepMergeClearing(
     current as unknown as Json,
     writable
@@ -1269,8 +1272,7 @@ function mergeOAuthServer(
       'oauthServer.accessTokenLifetime must be an integer between 60 and 3600 seconds'
     );
   }
-  if (patch.rateLimits !== undefined) {
-    if (realm) throw refuse('oauthServer.rateLimits is global only');
+  if (!realm && patch.rateLimits !== undefined) {
     for (const [key, value] of Object.entries(next.rateLimits ?? {})) {
       const known = defaultRateLimits()[key];
       const bad =
@@ -1442,7 +1444,10 @@ export function resetOAuthIssuer(auth: MockAuthState, realm: string | null) {
 }
 
 export function rotateOidcSigningKeys(auth: MockAuthState, body: unknown) {
-  if (!(auth.config.oauthServer as MockOAuthServer).enabled) {
+  const keysExist =
+    (auth.config.oauthServer as MockOAuthServer).enabled ||
+    auth.realmSettings.some(item => item.oauthServer.enabled);
+  if (!keysExist) {
     throw conduitError('OAUTH_SERVER_NOT_APPLICABLE');
   }
   if (auth.oidcKeys.previousKid && !(isJson(body) && body.force === true)) {

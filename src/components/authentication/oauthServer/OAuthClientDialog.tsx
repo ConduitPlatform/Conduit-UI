@@ -106,6 +106,7 @@ export function OAuthClientDialog({
                   'tokenEndpointAuthMethod',
                   value === 'public' ? 'none' : 'client_secret_basic'
                 );
+                if (value === 'public') form.setValue('requirePkce', true);
               }}
             />
             <div className="flex flex-col gap-1.5">

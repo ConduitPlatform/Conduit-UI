@@ -7,6 +7,7 @@ import {
   discoveryUrl,
   normalizeScopes,
   oauthClientFormSchema,
+  toOAuthClientFormValues,
   oauthServerFormSchema,
   toOAuthServerFormValues,
   validateRedirectUri,
@@ -237,8 +238,14 @@ describe('buildOAuthClientInput', () => {
         ...clientValues,
         type: 'public',
         requirePkce: false,
-      }).requirePkce
-    ).toBe(true);
+      })
+    ).not.toHaveProperty('requirePkce');
+  });
+
+  it('omits requirePkce unless a confidential client turns it off', () => {
+    expect(buildOAuthClientInput(clientValues)).not.toHaveProperty(
+      'requirePkce'
+    );
   });
 
   it('lets confidential clients turn PKCE off', () => {
@@ -270,6 +277,32 @@ describe('buildOAuthClientPatch', () => {
     );
     expect(patch).toEqual({ name: 'Portal 2', firstParty: true });
     expect(patch).not.toHaveProperty('type');
+  });
+});
+
+describe('clients without a requirePkce field', () => {
+  const legacy = {
+    _id: 'c1',
+    realm: null,
+    clientId: 'abc',
+    ...clientValues,
+    requirePkce: undefined,
+    disabled: false,
+    createdAt: '',
+    updatedAt: '',
+  } as OAuthClient;
+
+  it('edits as PKCE required and patches nothing when untouched', () => {
+    const values = toOAuthClientFormValues(legacy);
+    expect(values.requirePkce).toBe(true);
+    expect(oauthClientFormSchema.safeParse(values).success).toBe(true);
+    expect(buildOAuthClientPatch(values, legacy)).toEqual({});
+  });
+
+  it('patches only requirePkce when it is turned off', () => {
+    expect(
+      buildOAuthClientPatch({ ...clientValues, requirePkce: false }, legacy)
+    ).toEqual({ requirePkce: false });
   });
 });
 

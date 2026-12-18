@@ -15,6 +15,10 @@ export type SettingsSaveOptions<T = void> = {
   onActivationFailure?: (result: T) => void;
 };
 
+/** Lowercases capitalised words but keeps acronyms and camel-case names (SMS, OAuth). */
+const lowerPlainWords = (label: string) =>
+  label.replace(/\b[A-Z][a-z]*\b/g, word => word.toLowerCase());
+
 export function useSettingsSave(label: string) {
   const [isSaving, setIsSaving] = useState(false);
 
@@ -51,7 +55,7 @@ export function useSettingsSave(label: string) {
         const err = error instanceof Error ? error : new Error(String(error));
         onError?.(err);
         toast({
-          title: `Failed to save ${label.toLowerCase()} settings`,
+          title: `Failed to save ${lowerPlainWords(label)} settings`,
           description: <ErrorPre>{err.message}</ErrorPre>,
           variant: 'destructive',
         });

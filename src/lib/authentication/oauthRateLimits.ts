@@ -9,11 +9,14 @@ export const OAUTH_RATE_LIMIT_LABELS: Record<
   OAuthRateLimitKey,
   { label: string; description: string }
 > = {
-  authorize: { label: 'Authorize', description: '/authorize' },
-  resume: { label: 'Resume', description: '/resume after login' },
-  token: { label: 'Token', description: '/token' },
-  userinfo: { label: 'User info', description: '/userinfo' },
-  revoke: { label: 'Revoke', description: '/revoke' },
+  authorize: { label: 'Authorize', description: 'Start of a sign-in' },
+  resume: { label: 'Resume', description: 'Return from the login page' },
+  token: {
+    label: 'Token',
+    description: 'Code and refresh token exchange',
+  },
+  userinfo: { label: 'User info', description: 'Profile lookups by apps' },
+  revoke: { label: 'Revoke', description: 'Token revocation' },
   request: {
     label: 'Login requests',
     description: 'Reading and completing a login request',
@@ -28,17 +31,26 @@ export const OAUTH_RATE_LIMIT_LABELS: Record<
   },
 };
 
+export const OAUTH_RATE_LIMIT_MAX_REQUESTS = 100000;
+export const OAUTH_RATE_LIMIT_MAX_INTERVAL = 86400;
+
 const limit = z.object({
   maxRequests: z
     .number({ error: 'Enter a number' })
     .int('Enter a whole number')
     .min(1, 'At least 1')
-    .max(100000, 'At most 100000'),
+    .max(
+      OAUTH_RATE_LIMIT_MAX_REQUESTS,
+      `At most ${OAUTH_RATE_LIMIT_MAX_REQUESTS}`
+    ),
   resetInterval: z
     .number({ error: 'Enter seconds' })
     .int('Enter a whole number of seconds')
     .min(1, 'At least 1 second')
-    .max(86400, 'At most 86400 seconds'),
+    .max(
+      OAUTH_RATE_LIMIT_MAX_INTERVAL,
+      `At most ${OAUTH_RATE_LIMIT_MAX_INTERVAL} seconds`
+    ),
 });
 
 export const oauthRateLimitsSchema = z.object(

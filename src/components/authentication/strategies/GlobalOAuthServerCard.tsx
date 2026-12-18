@@ -4,13 +4,13 @@ import { OAuthRateLimitsCard } from '@/components/authentication/oauthServer/OAu
 import { OAuthServerCard } from '@/components/authentication/oauthServer/OAuthServerCard';
 import { unwrapActionResult } from '@/lib/api/action-result';
 import { updateAuthenticationSettings } from '@/lib/api/authentication';
-import type { OAuthRateLimits, OAuthServerSettings } from '@/lib/models/OAuth';
+import type { AuthenticationConfig } from '@/lib/models/authentication';
 
 /** OAuth server of the global issuer (users without a home realm). */
 export function GlobalOAuthServerCard({
   settings,
 }: Readonly<{
-  settings: OAuthServerSettings & { rateLimits?: OAuthRateLimits };
+  settings: NonNullable<AuthenticationConfig['oauthServer']>;
 }>) {
   const router = useRouter();
   return (

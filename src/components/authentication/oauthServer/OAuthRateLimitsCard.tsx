@@ -14,6 +14,8 @@ import { Input } from '@/components/ui/input';
 import {
   buildRateLimitsPatch,
   OAUTH_RATE_LIMIT_LABELS,
+  OAUTH_RATE_LIMIT_MAX_INTERVAL,
+  OAUTH_RATE_LIMIT_MAX_REQUESTS,
   oauthRateLimitsSchema,
 } from '@/lib/authentication/oauthRateLimits';
 import { useSettingsSave } from '@/lib/hooks/use-settings-save';
@@ -37,14 +39,16 @@ export function OAuthRateLimitsCard({
     defaultValues: limits,
   });
   const { register, reset, handleSubmit, formState } = form;
+  const limitsKey = JSON.stringify(limits);
   useEffect(() => {
-    reset(limits);
-  }, [limits, reset]);
+    reset(JSON.parse(limitsKey) as OAuthRateLimits);
+  }, [limitsKey, reset]);
 
   const onSubmit = (values: OAuthRateLimits) =>
     save({
       successMessage: 'Rate limits saved',
       action: () => onSave(buildRateLimitsPatch(values, limits)),
+      onSuccess: () => reset(values),
     });
 
   return (
@@ -53,8 +57,8 @@ export function OAuthRateLimitsCard({
         <CardHeader>
           <CardTitle>OAuth rate limits</CardTitle>
           <CardDescription>
-            Requests allowed per client IP in each window. They apply to every
-            issuer, global and realm.
+            Requests allowed per client IP in each window, on the OAuth server
+            endpoints of every issuer and on Conduit connection sign-in.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -82,7 +86,7 @@ export function OAuthRateLimitsCard({
                       <Input
                         type="number"
                         min={1}
-                        max={100000}
+                        max={OAUTH_RATE_LIMIT_MAX_REQUESTS}
                         aria-label={`${label} max requests`}
                         className="max-w-36"
                         disabled={isSaving}
@@ -104,7 +108,7 @@ export function OAuthRateLimitsCard({
                       <Input
                         type="number"
                         min={1}
-                        max={86400}
+                        max={OAUTH_RATE_LIMIT_MAX_INTERVAL}
                         aria-label={`${label} window in seconds`}
                         className="max-w-36"
                         disabled={isSaving}

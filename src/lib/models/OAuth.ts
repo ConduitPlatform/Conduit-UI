@@ -78,8 +78,8 @@ export type OAuthClient = {
   allowedScopes: OAuthServerScope[];
   tokenEndpointAuthMethod: OAuthClientAuthMethod;
   firstParty: boolean;
-  /** Only confidential clients may turn PKCE off. */
-  requirePkce: boolean;
+  /** Only confidential clients may turn PKCE off. Absent on older backends: required. */
+  requirePkce?: boolean;
   disabled: boolean;
   createdAt: string;
   updatedAt: string;
