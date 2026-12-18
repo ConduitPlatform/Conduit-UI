@@ -16,7 +16,7 @@ import { GoogleConfig } from '@/lib/models/authentication/google.config';
 import { LinkedinConfig } from '@/lib/models/authentication/linkedIn.config';
 import { MagicLinkConfig } from '@/lib/models/authentication/magicLink.config';
 import { MicrosoftConfig } from '@/lib/models/authentication/microsoft.config';
-import type { OAuthServerSettings } from '@/lib/models/OAuth';
+import type { OAuthRateLimits, OAuthServerSettings } from '@/lib/models/OAuth';
 
 export type AuthenticationConfig = BaseAuthenticationSettings &
   TokenConfig &
@@ -37,8 +37,20 @@ export type AuthenticationConfig = BaseAuthenticationSettings &
   TwitchConfig &
   TwitterConfig & {
     /** Global OAuth server. Absent on backends without it. */
-    oauthServer?: OAuthServerSettings;
+    oauthServer?: OAuthServerSettings & {
+      /** Absent on backends without configurable limits. */
+      rateLimits?: OAuthRateLimits;
+    };
   };
+
+/** A config PATCH: `oauthServer` merges, so its fields and limits may be partial. */
+export type AuthenticationConfigPatch = Partial<
+  Omit<AuthenticationConfig, 'oauthServer'>
+> & {
+  oauthServer?: Partial<Omit<OAuthServerSettings, 'issuer'>> & {
+    rateLimits?: Partial<OAuthRateLimits>;
+  };
+};
 
 export type AuthenticationConfigResponse = {
   config: AuthenticationConfig;

@@ -166,6 +166,8 @@ export type MockOAuthServer = {
   refreshTokenLifetime: number;
   offlineAccess: boolean;
   allowGuests?: boolean;
+  /** Global only. */
+  rateLimits?: Record<string, { maxRequests: number; resetInterval: number }>;
 };
 
 export type MockOAuthClient = {

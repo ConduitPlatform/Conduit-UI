@@ -204,7 +204,24 @@ export function defaultOAuthServer(realm: boolean): MockOAuthServer {
     accessTokenLifetime: 600,
     refreshTokenLifetime: 2_592_000,
     offlineAccess: true,
-    ...(realm ? { allowGuests: false } : {}),
+    ...(realm ? { allowGuests: false } : { rateLimits: defaultRateLimits() }),
+  };
+}
+
+function defaultRateLimits(): NonNullable<MockOAuthServer['rateLimits']> {
+  const limit = (maxRequests: number, resetInterval = 900) => ({
+    maxRequests,
+    resetInterval,
+  });
+  return {
+    authorize: limit(120),
+    resume: limit(120),
+    token: limit(200),
+    userinfo: limit(600),
+    revoke: limit(100),
+    request: limit(60),
+    connectionInit: limit(35),
+    connectionCallback: limit(50, 3600),
   };
 }
 
@@ -1251,6 +1268,24 @@ function mergeOAuthServer(
     throw refuse(
       'oauthServer.accessTokenLifetime must be an integer between 60 and 3600 seconds'
     );
+  }
+  if (patch.rateLimits !== undefined) {
+    if (realm) throw refuse('oauthServer.rateLimits is global only');
+    for (const [key, value] of Object.entries(next.rateLimits ?? {})) {
+      const known = defaultRateLimits()[key];
+      const bad =
+        !known ||
+        Object.keys(value).some(
+          field => field !== 'maxRequests' && field !== 'resetInterval'
+        ) ||
+        !Number.isInteger(value.maxRequests) ||
+        value.maxRequests < 1 ||
+        value.maxRequests > 100000 ||
+        !Number.isInteger(value.resetInterval) ||
+        value.resetInterval < 1 ||
+        value.resetInterval > 86400;
+      if (bad) throw refuse(`oauthServer.rateLimits.${key} is invalid`);
+    }
   }
   if (next.enabled && !next.issuer) next.issuer = issuer;
   return next;

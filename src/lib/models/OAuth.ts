@@ -33,6 +33,28 @@ export type OAuthServerSettings = {
   offlineAccess: boolean;
 };
 
+export const OAUTH_RATE_LIMIT_KEYS = [
+  'authorize',
+  'resume',
+  'token',
+  'userinfo',
+  'revoke',
+  'request',
+  'connectionInit',
+  'connectionCallback',
+] as const;
+
+export type OAuthRateLimitKey = (typeof OAUTH_RATE_LIMIT_KEYS)[number];
+
+export type OAuthRateLimit = {
+  maxRequests: number;
+  /** Seconds. */
+  resetInterval: number;
+};
+
+/** Global only: per-IP limits on the OAuth endpoints and the connection login routes. */
+export type OAuthRateLimits = Record<OAuthRateLimitKey, OAuthRateLimit>;
+
 export type RealmOAuthServerSettings = OAuthServerSettings & {
   allowGuests: boolean;
 };

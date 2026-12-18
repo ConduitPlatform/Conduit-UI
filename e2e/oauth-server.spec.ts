@@ -126,6 +126,30 @@ test.describe('OAuth server', () => {
     });
   });
 
+  test('edits the OAuth rate limits', async ({ page }) => {
+    await resetMock('realms');
+    await page.goto('/authentication/settings');
+    await clearRecordedRequests();
+    await page.getByLabel('Token max requests').fill('5');
+    await page.getByRole('button', { name: 'Save rate limits' }).click();
+    await expect(
+      page.getByText('Rate limits saved', { exact: true })
+    ).toBeVisible();
+    const patches = await recordedRequests({
+      method: 'PATCH',
+      path: '/config/authentication',
+    });
+    expect(patches.at(-1)?.body).toEqual({
+      config: {
+        oauthServer: {
+          rateLimits: { token: { maxRequests: 5, resetInterval: 900 } },
+        },
+      },
+    });
+    await page.reload();
+    await expect(page.getByLabel('Token max requests')).toHaveValue('5');
+  });
+
   test('resets the issuer and rotates the signing keys', async ({ page }) => {
     await resetMock('realms');
     await page.goto('/authentication/settings');
