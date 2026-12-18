@@ -144,12 +144,28 @@ export function OAuthClientDialog({
                 method is none.
               </p>
             ) : (
-              <SelectField
-                label="Token endpoint auth method"
-                fieldName="tokenEndpointAuthMethod"
-                options={AUTH_METHOD_OPTIONS}
-                disabled={saving}
-              />
+              <>
+                <SelectField
+                  label="Token endpoint auth method"
+                  fieldName="tokenEndpointAuthMethod"
+                  options={AUTH_METHOD_OPTIONS}
+                  disabled={saving}
+                />
+                <Controller
+                  control={control}
+                  name="requirePkce"
+                  render={({ field }) => (
+                    <RealmSwitchRow
+                      id="oauth-client-require-pkce"
+                      label="Require PKCE"
+                      description="Turn off only for legacy clients or OpenID Connect Basic certification."
+                      checked={field.value}
+                      disabled={saving}
+                      onCheckedChange={field.onChange}
+                    />
+                  )}
+                />
+              </>
             )}
             <Controller
               control={control}

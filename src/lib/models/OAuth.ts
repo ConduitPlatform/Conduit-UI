@@ -78,6 +78,8 @@ export type OAuthClient = {
   allowedScopes: OAuthServerScope[];
   tokenEndpointAuthMethod: OAuthClientAuthMethod;
   firstParty: boolean;
+  /** Only confidential clients may turn PKCE off. */
+  requirePkce: boolean;
   disabled: boolean;
   createdAt: string;
   updatedAt: string;
@@ -91,6 +93,7 @@ export type OAuthClientInput = Pick<
   | 'allowedScopes'
   | 'tokenEndpointAuthMethod'
   | 'firstParty'
+  | 'requirePkce'
 > & { logo?: string; disabled?: boolean };
 
 /** Create and rotate responses. The secret is returned once; public clients get none. */

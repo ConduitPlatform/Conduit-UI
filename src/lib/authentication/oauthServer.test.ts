@@ -31,6 +31,7 @@ const clientValues: OAuthClientFormValues = {
   allowedScopes: ['openid', 'email'],
   tokenEndpointAuthMethod: 'client_secret_basic',
   firstParty: false,
+  requirePkce: true,
 };
 
 describe('validateRedirectUri', () => {
@@ -228,6 +229,22 @@ describe('buildOAuthClientInput', () => {
       buildOAuthClientInput({ ...clientValues, type: 'public' })
         .tokenEndpointAuthMethod
     ).toBe('none');
+  });
+
+  it('keeps PKCE on for public clients', () => {
+    expect(
+      buildOAuthClientInput({
+        ...clientValues,
+        type: 'public',
+        requirePkce: false,
+      }).requirePkce
+    ).toBe(true);
+  });
+
+  it('lets confidential clients turn PKCE off', () => {
+    expect(
+      buildOAuthClientInput({ ...clientValues, requirePkce: false }).requirePkce
+    ).toBe(false);
   });
 });
 

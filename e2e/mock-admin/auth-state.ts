@@ -1359,10 +1359,14 @@ export function createOAuthClient(
         ? 'none'
         : ((input.tokenEndpointAuthMethod as string) ?? 'client_secret_basic'),
     firstParty: input.firstParty === true,
+    requirePkce: input.requirePkce !== false,
     disabled: input.disabled === true,
     createdAt: FIXED_NOW,
     updatedAt: FIXED_NOW,
   };
+  if (client.type === 'public' && !client.requirePkce) {
+    throw invalidOAuthClient('public clients must require PKCE');
+  }
   const clientSecret =
     client.type === 'confidential' ? newSecret(auth) : undefined;
   auth.oauthClients.push({ ...client, clientSecret });
@@ -1389,6 +1393,9 @@ export function updateOAuthClient(
     ...writable
   } = patch;
   if (writable.logo === '') writable.logo = null;
+  if (client.type === 'public' && writable.requirePkce === false) {
+    throw invalidOAuthClient('public clients must require PKCE');
+  }
   Object.assign(client, writable, { updatedAt: FIXED_NOW });
   return publicClient(client);
 }

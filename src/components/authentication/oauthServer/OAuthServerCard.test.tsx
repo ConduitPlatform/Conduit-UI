@@ -50,6 +50,7 @@ const client: OAuthClient = {
   allowedScopes: ['openid'],
   tokenEndpointAuthMethod: 'client_secret_basic',
   firstParty: true,
+  requirePkce: true,
   disabled: false,
   createdAt: '',
   updatedAt: '',
@@ -298,6 +299,7 @@ describe('OAuthServerCard', () => {
       allowedScopes: ['openid', 'profile', 'email'],
       tokenEndpointAuthMethod: 'client_secret_basic',
       firstParty: false,
+      requirePkce: true,
     });
     expect(await screen.findByText('s3cret')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: "I've copied it" }));

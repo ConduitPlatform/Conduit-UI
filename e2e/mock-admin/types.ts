@@ -182,6 +182,7 @@ export type MockOAuthClient = {
   allowedScopes: string[];
   tokenEndpointAuthMethod: string;
   firstParty: boolean;
+  requirePkce: boolean;
   disabled: boolean;
   /** Never leaves the mock except once, on create and rotate. */
   clientSecret?: string;

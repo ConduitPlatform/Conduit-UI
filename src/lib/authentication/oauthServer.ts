@@ -193,6 +193,7 @@ export const oauthClientFormSchema = z
       'none',
     ]),
     firstParty: z.boolean(),
+    requirePkce: z.boolean(),
   })
   .superRefine((value, ctx) => {
     if (value.redirectUris.length === 0) {
@@ -247,6 +248,7 @@ export const DEFAULT_OAUTH_CLIENT_VALUES: OAuthClientFormValues = {
   allowedScopes: ['openid', 'profile', 'email'],
   tokenEndpointAuthMethod: 'client_secret_basic',
   firstParty: false,
+  requirePkce: true,
 };
 
 export const toOAuthClientFormValues = (
@@ -258,9 +260,10 @@ export const toOAuthClientFormValues = (
   allowedScopes: client.allowedScopes,
   tokenEndpointAuthMethod: client.tokenEndpointAuthMethod,
   firstParty: client.firstParty,
+  requirePkce: client.requirePkce,
 });
 
-/** Public clients have no secret, so their auth method is always `none`. */
+/** Public clients have no secret: their auth method is `none` and PKCE is required. */
 export function buildOAuthClientInput(
   values: OAuthClientFormValues
 ): OAuthClientInput {
@@ -269,6 +272,7 @@ export function buildOAuthClientInput(
     name: values.name.trim(),
     tokenEndpointAuthMethod:
       values.type === 'public' ? 'none' : values.tokenEndpointAuthMethod,
+    requirePkce: values.type === 'public' || values.requirePkce,
   };
 }
 
