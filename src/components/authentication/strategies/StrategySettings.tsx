@@ -81,7 +81,11 @@ export const StrategySettings: React.FC<StrategySettingsProps> = ({
       </DialogTrigger>
       <DialogContent
         className={
-          strategy.key === 'apple' ? 'max-w-3xl max-h-[90vh]' : undefined
+          strategy.key === 'apple'
+            ? 'max-w-3xl max-h-[90vh]'
+            : strategy.key === 'local'
+              ? 'max-h-[90vh]'
+              : undefined
         }
       >
         <DialogHeader>
@@ -98,7 +102,7 @@ export const StrategySettings: React.FC<StrategySettingsProps> = ({
           <DialogDescription asChild>
             <div>
               <hr className={'my-2'} />
-              {strategy.key === 'apple' ? (
+              {strategy.key === 'apple' || strategy.key === 'local' ? (
                 <ScrollArea className="max-h-[calc(90vh-8rem)] pr-4">
                   {strategy.form ? (
                     <strategy.form
