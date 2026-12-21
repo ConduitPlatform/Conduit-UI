@@ -166,4 +166,69 @@ describe('LocalConfigForm verification method', () => {
       resend_threshold: 15000,
     });
   });
+
+  it('hides method and threshold when verification is not required', () => {
+    renderForm(
+      withEmail({
+        verification: {
+          required: false,
+          send_email: true,
+          method: 'link',
+          redirect_uri: '',
+          resend_threshold: 60000,
+        },
+      })
+    );
+
+    expect(screen.queryByText('Verification method')).not.toBeInTheDocument();
+  });
+
+  it('allows clearing the threshold, rejects negatives, rounds decimals', async () => {
+    const onSubmit = renderForm(withEmail());
+    const input = screen.getByRole('spinbutton', {
+      name: 'Verification Resend Threshold (ms)',
+    });
+
+    fireEvent.change(input, { target: { value: '' } });
+    expect(input).toHaveValue(null);
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(
+      await screen.findByText('Enter a number of milliseconds')
+    ).toBeInTheDocument();
+
+    fireEvent.change(input, { target: { value: '-5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Must be 0 or greater')).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    fireEvent.change(input, { target: { value: '1500.6' } });
+    await waitFor(() =>
+      expect(screen.queryByText('Must be 0 or greater')).not.toBeInTheDocument()
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0][0].verification.resend_threshold).toBe(1501);
+  });
+
+  it('requires a redirect URI in link mode', async () => {
+    const onSubmit = renderForm(
+      withEmail({
+        verification: {
+          required: true,
+          send_email: true,
+          method: 'link',
+          redirect_uri: '',
+          resend_threshold: 60000,
+        },
+      })
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(
+      await screen.findByText(
+        'A redirect URI is required for link verification'
+      )
+    ).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
 });

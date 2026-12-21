@@ -18,33 +18,57 @@ import {
 
 const DEFAULT_RESEND_THRESHOLD_MS = 60000;
 
-const authStrategySchema = z.object({
-  enabled: z.boolean().default(true),
-  verification: z.object({
-    required: z.boolean().default(false),
-    send_email: z.boolean().default(false),
-    method: z.enum(LOCAL_VERIFICATION_METHODS).default('link'),
-    redirect_uri: z.string().default(''),
-    resend_threshold: z
-      .number()
-      .int()
-      .min(0)
-      .default(DEFAULT_RESEND_THRESHOLD_MS),
-  }),
-  forgot_password_redirect_uri: z.string().default(''),
-  username_auth_enabled: z.boolean().default(false),
-});
+const authStrategySchema = z
+  .object({
+    enabled: z.boolean().default(true),
+    verification: z.object({
+      required: z.boolean().default(false),
+      send_email: z.boolean().default(false),
+      method: z.enum(LOCAL_VERIFICATION_METHODS).default('link'),
+      redirect_uri: z.string().default(''),
+      resend_threshold: z.preprocess(
+        value =>
+          value === '' || value === null || value === undefined
+            ? undefined
+            : Number(value),
+        z
+          .number({ error: 'Enter a number of milliseconds' })
+          .min(0, 'Must be 0 or greater')
+          .transform(Math.round)
+      ),
+    }),
+    forgot_password_redirect_uri: z.string().default(''),
+    username_auth_enabled: z.boolean().default(false),
+  })
+  .superRefine((values, ctx) => {
+    const { required, send_email, method, redirect_uri } = values.verification;
+    if (
+      required &&
+      send_email &&
+      method === 'link' &&
+      redirect_uri.trim() === ''
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['verification', 'redirect_uri'],
+        message: 'A redirect URI is required for link verification',
+      });
+    }
+  });
 
-type LocalStrategyFormValues = z.infer<typeof authStrategySchema>;
+type LocalStrategyFormValues = z.output<typeof authStrategySchema>;
 
-type LocalConfigInput = {
-  [K in keyof LocalConfig['local']]?: K extends 'verification'
-    ? Partial<Omit<LocalConfig['local'][K], 'method'>> & { method?: string }
-    : LocalConfig['local'][K];
+// `method` arrives as an arbitrary string from the API; localFormValues narrows it.
+type LocalConfigInput = Partial<Omit<LocalConfig['local'], 'verification'>> & {
+  verification?: Partial<
+    Omit<LocalConfig['local']['verification'], 'method'>
+  > & {
+    method?: string;
+  };
 };
 
 function verificationMethod(value: unknown): LocalVerificationMethod {
-  return value === 'code' ? 'code' : 'link';
+  return LOCAL_VERIFICATION_METHODS.find(method => method === value) ?? 'link';
 }
 
 function resendThreshold(value: unknown): number {
@@ -82,16 +106,13 @@ export const LocalConfigForm: React.FC<
     defaultValues: localFormValues(data),
   });
   const { isSubmitting } = form.formState;
+  const verificationRequired = form.watch('verification.required');
   const sendEmail = form.watch('verification.send_email');
   const method = form.watch('verification.method');
 
   return (
     <Form {...form}>
-      <form
-        onSubmit={form.handleSubmit(values => {
-          onSubmit(localFormValues(values));
-        })}
-      >
+      <form noValidate onSubmit={form.handleSubmit(onSubmit)}>
         <div className={'flex flex-col gap-1'}>
           <div className={'flex flex-row gap-x-1'}>
             <SwitchField fieldName={'enabled'} label={'Enabled'} />
@@ -101,14 +122,14 @@ export const LocalConfigForm: React.FC<
               fieldName={'verification.required'}
               label={'Email verification required'}
             />
-            {form.watch('verification.required') && (
+            {verificationRequired && (
               <SwitchField
                 fieldName={'verification.send_email'}
                 label={'Send verification email'}
               />
             )}
           </div>
-          {sendEmail && (
+          {verificationRequired && sendEmail && (
             <>
               <SelectField
                 fieldName={'verification.method'}
@@ -139,15 +160,6 @@ export const LocalConfigForm: React.FC<
                 description={
                   'Specify the threshold in milliseconds for resending verification emails'
                 }
-                onChange={event => {
-                  form.setValue(
-                    'verification.resend_threshold',
-                    Number.isFinite(event.target.valueAsNumber)
-                      ? Math.max(0, Math.trunc(event.target.valueAsNumber))
-                      : 0,
-                    { shouldDirty: true, shouldValidate: true }
-                  );
-                }}
               />
             </>
           )}
