@@ -1,6 +1,10 @@
 'use server';
 import axios from 'axios';
 import { cookies } from 'next/headers';
+import {
+  applyClientIpHeaders,
+  readIncomingClientIpHeaders,
+} from '@/lib/api/forward-client-ip';
 import { _getEnv } from '@/lib/logic/EnvManager';
 import { redirect, RedirectType } from 'next/navigation';
 import {
@@ -25,6 +29,7 @@ export const getApiClient = async (env?: string) => {
   });
   axiosInstance.interceptors.request.use(
     async config => {
+      applyClientIpHeaders(config, await readIncomingClientIpHeaders());
       if (config.headers.Authorization) return config;
       const accessToken = (await cookies()).get(
         `${envDetails.name}AccessToken`
