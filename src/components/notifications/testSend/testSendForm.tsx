@@ -20,7 +20,9 @@ interface Props {
 }
 
 const FormSchema = z.object({
-  users: z.array(z.object({ _id: z.string(), email: z.string() })).min(1),
+  users: z
+    .array(z.object({ _id: z.string(), email: z.string().optional() }))
+    .min(1),
   title: z.string().min(5, 'Title must be at least 5 characters long'),
   body: z.string().optional(),
   data: z.string().optional(),
@@ -101,7 +103,7 @@ export const TestSendForm = ({ token, embedded = false }: Props) => {
               key={user._id}
               className="group flex flex-row items-center rounded-full bg-secondary w-fit px-2"
             >
-              <p>{user.email}</p>
+              <p>{user.email || user._id}</p>
               <Button
                 variant="ghost"
                 className="w-fit p-0 hidden group-hover:block"

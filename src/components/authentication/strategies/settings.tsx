@@ -41,6 +41,7 @@ import {
 } from '@/components/ui/collapsible';
 import { UrlTagInput } from '@/components/ui/form-inputs/TagInputField';
 import { ChevronDown } from 'lucide-react';
+import { GlobalOAuthServerCard } from '@/components/authentication/strategies/GlobalOAuthServerCard';
 
 const tokensSchema = z.object({
   httpOnly: z.boolean().default(true),
@@ -1121,6 +1122,11 @@ export const AuthenticationSettings = ({ data }: Props) => {
           />
         </form>
       </Form>
+      {data.oauthServer && (
+        <div className={'mt-8'}>
+          <GlobalOAuthServerCard settings={data.oauthServer} />
+        </div>
+      )}
     </div>
   );
 };

@@ -1,12 +1,21 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const api = vi.hoisted(() => ({
   getAuthenticationSettings: vi.fn(),
   getRealms: vi.fn(),
 }));
 vi.mock('@/lib/api/authentication', () => api);
+const connectionsApi = vi.hoisted(() => ({ getOAuthConnections: vi.fn() }));
+vi.mock('@/lib/api/authentication/oauth', () => connectionsApi);
+vi.mock('@/lib/api/router', () => ({
+  getRouterSettings: vi.fn().mockResolvedValue({ config: {} }),
+}));
+const connectionsSection = vi.hoisted(() => vi.fn((_props: unknown) => null));
+vi.mock('@/components/authentication/connections/ConnectionsSection', () => ({
+  ConnectionsSection: connectionsSection,
+}));
 vi.mock('@/components/authentication/strategies/StrategySettings', () => ({
   StrategySettings: () => null,
 }));
@@ -48,6 +57,14 @@ const card = (name: string) =>
   screen
     .getByText(name, { selector: 'p' })
     .closest('.col-span-2') as HTMLElement;
+
+beforeEach(() => {
+  connectionsApi.getOAuthConnections.mockResolvedValue({
+    ok: false,
+    code: 'NOT_FOUND',
+    message: 'Not found',
+  });
+});
 
 afterEach(() => {
   cleanup();
@@ -158,5 +175,40 @@ describe('Strategies page realm footnote', () => {
     render(await Strategies());
     expect(screen.getByText('Google', { selector: 'p' })).toBeInTheDocument();
     expect(screen.queryByText(/Also enabled/)).toBeNull();
+  });
+});
+
+describe('Strategies page connections', () => {
+  it('hides the section when the backend has no connections', async () => {
+    api.getAuthenticationSettings.mockResolvedValue(config(false));
+    render(await Strategies());
+    expect(connectionsSection).not.toHaveBeenCalled();
+  });
+
+  it('shows the section with the error when loading fails otherwise', async () => {
+    api.getAuthenticationSettings.mockResolvedValue(config(false));
+    connectionsApi.getOAuthConnections.mockResolvedValue({
+      ok: false,
+      code: 'INTERNAL',
+      message: 'boom',
+    });
+    render(await Strategies());
+    expect(connectionsSection.mock.calls[0][0]).toMatchObject({
+      connections: [],
+      loadError: 'boom',
+    });
+  });
+
+  it('passes the loaded connections and their total', async () => {
+    api.getAuthenticationSettings.mockResolvedValue(config(false));
+    connectionsApi.getOAuthConnections.mockResolvedValue({
+      ok: true,
+      data: { connections: [{ _id: 'c1' }], count: 150 },
+    });
+    render(await Strategies());
+    expect(connectionsSection.mock.calls[0][0]).toMatchObject({
+      connections: [{ _id: 'c1' }],
+      count: 150,
+    });
   });
 });

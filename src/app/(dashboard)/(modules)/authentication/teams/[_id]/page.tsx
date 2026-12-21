@@ -7,6 +7,7 @@ import {
   getTeamMembers,
   getTeams,
 } from '@/lib/api/authentication';
+import { getOAuthConnections } from '@/lib/api/authentication/oauth';
 import {
   globalAccountLinkingDefaults,
   globalVerificationRequired,
@@ -131,6 +132,18 @@ export default async function Teams(
       ? await getRealm(team._id).catch(() => null)
       : null;
 
+  // NOT_FOUND means the backend has no connections: the picker stays hidden.
+  const connectionsResult = realm ? await getOAuthConnections() : undefined;
+  const connections = connectionsResult?.ok
+    ? connectionsResult.data.connections
+    : undefined;
+  const connectionsError =
+    connectionsResult &&
+    !connectionsResult.ok &&
+    connectionsResult.code !== 'NOT_FOUND'
+      ? connectionsResult.message
+      : undefined;
+
   // The member picker follows the realm the team belongs to: this team when it is the
   // realm, the top-most ancestor for a sub-team. Its guest policy filters who is offered.
   const memberRealmTeamId = isRealmTeam ? team._id : realmAncestor?._id;
@@ -241,6 +254,11 @@ export default async function Teams(
                 settings?.config
               )}
               supportsLinking={supportsLinking}
+              connections={connections}
+              connectionsError={connectionsError}
+              connectionsCount={
+                connectionsResult?.ok ? connectionsResult.data.count : undefined
+              }
             />
           </TabsContent>
         )}

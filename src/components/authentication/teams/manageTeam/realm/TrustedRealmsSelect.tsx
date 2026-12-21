@@ -31,12 +31,20 @@ export function TrustedRealmsSelect({
   options,
   loading,
   disabled,
+  emptySelectionLabel = 'Any home realm',
+  searchPlaceholder = 'Search realms...',
+  emptyOptionsLabel = 'No other realms found.',
+  loadingLabel = 'Loading realms...',
 }: Readonly<{
   value: string[];
   onChange: (value: string[]) => void;
   options: RealmOption[];
   loading?: boolean;
   disabled?: boolean;
+  emptySelectionLabel?: string;
+  searchPlaceholder?: string;
+  emptyOptionsLabel?: string;
+  loadingLabel?: string;
 }>) {
   const [open, setOpen] = useState(false);
   const labelFor = (id: string) =>
@@ -58,7 +66,7 @@ export function TrustedRealmsSelect({
           >
             <span className={value.length === 0 ? 'text-muted-foreground' : ''}>
               {value.length === 0
-                ? 'Any home realm'
+                ? emptySelectionLabel
                 : `${value.length} selected`}
             </span>
             <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-50" />
@@ -66,10 +74,10 @@ export function TrustedRealmsSelect({
         </PopoverTrigger>
         <PopoverContent className="w-[320px] p-0" align="start">
           <Command>
-            <CommandInput placeholder="Search realms..." />
+            <CommandInput placeholder={searchPlaceholder} />
             <CommandList>
               <CommandEmpty>
-                {loading ? 'Loading realms...' : 'No other realms found.'}
+                {loading ? loadingLabel : emptyOptionsLabel}
               </CommandEmpty>
               <CommandGroup>
                 {options.map(option => (

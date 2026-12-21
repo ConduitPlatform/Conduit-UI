@@ -122,6 +122,24 @@ export async function failUserOperation(
   }
 }
 
+/** Sets how many users are linked to a connection (locks its issuer URL above 0). */
+export async function setConnectionLinkedUsers(
+  id: string,
+  linkedUsers: number
+): Promise<void> {
+  const response = await fetch(
+    `${MOCK_ADMIN_ORIGIN}/__test__/auth/linked-users`,
+    {
+      method: 'POST',
+      headers: testControlHeaders({ 'content-type': 'application/json' }),
+      body: JSON.stringify({ id, linkedUsers }),
+    }
+  );
+  if (!response.ok) {
+    throw new Error(`Mock linked-users toggle failed: ${response.status}`);
+  }
+}
+
 /** The authentication state of the mock (teams, users, memberships, ...). */
 export async function inspectAuth<T = Record<string, any>>(): Promise<T> {
   const response = await fetch(`${MOCK_ADMIN_ORIGIN}/__test__/auth`, {

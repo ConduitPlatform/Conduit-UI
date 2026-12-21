@@ -6,12 +6,15 @@ import {
   addTeamMembers,
   authenticationConfig,
   buildRealm,
+  createOAuthClient,
   createTeam,
+  deleteOAuthClient,
   createUser,
   deleteTeam,
   demoteRealm,
   findTeam,
   findUser,
+  listOAuthClients,
   listRealmMembers,
   listRealms,
   listTeamMembers,
@@ -25,11 +28,22 @@ import {
   promoteTeam,
   removeGuest,
   removeTeamMembers,
+  resetOAuthIssuer,
+  rotateOAuthClientSecret,
+  rotateOidcSigningKeys,
+  updateOAuthClient,
   updateRealm,
   updateTeam,
   userRealms,
   type Paging,
 } from './auth-state.ts';
+import {
+  createConnection,
+  deleteConnection,
+  discoverIssuer,
+  listConnections,
+  updateConnection,
+} from './auth-connections.ts';
 import { getState } from './state.ts';
 
 /**
@@ -225,6 +239,107 @@ async function route(
     findTeam(auth, match[1]);
     sendJson(response, 200, { invites: [], count: 0 });
     return true;
+  }
+
+  /* OAuth clients (global issuer, then realm issuers) ------------------------- */
+
+  if (
+    (match =
+      /^\/authentication\/(?:realms\/([^/]+)\/)?oauth-clients(?:\/([^/]+)(\/rotate-secret)?)?$/.exec(
+        pathname
+      ))
+  ) {
+    const realm = match[1] ?? null;
+    const id = match[2];
+    if (!id && method === 'GET') {
+      sendJson(response, 200, listOAuthClients(auth, realm));
+      return true;
+    }
+    if (!id && method === 'POST') {
+      sendJson(
+        response,
+        200,
+        createOAuthClient(auth, realm, await body(request))
+      );
+      return true;
+    }
+    if (id && match[3] && method === 'POST') {
+      sendJson(response, 200, rotateOAuthClientSecret(auth, realm, id));
+      return true;
+    }
+    if (id && !match[3] && method === 'PATCH') {
+      sendJson(
+        response,
+        200,
+        updateOAuthClient(auth, realm, id, await body(request))
+      );
+      return true;
+    }
+    if (id && !match[3] && method === 'DELETE') {
+      sendJson(response, 200, deleteOAuthClient(auth, realm, id));
+      return true;
+    }
+    return false;
+  }
+
+  if (method === 'POST') {
+    if (pathname === '/authentication/oauth-server/reset-issuer') {
+      sendJson(response, 200, resetOAuthIssuer(auth, null));
+      return true;
+    }
+    if (pathname === '/authentication/oauth-server/signing-keys/rotate') {
+      sendJson(response, 200, rotateOidcSigningKeys(auth, await body(request)));
+      return true;
+    }
+    if (
+      (match =
+        /^\/authentication\/realms\/([^/]+)\/oauth-server\/reset-issuer$/.exec(
+          pathname
+        ))
+    ) {
+      sendJson(response, 200, resetOAuthIssuer(auth, match[1]));
+      return true;
+    }
+  }
+
+  /* Conduit OAuth connections ------------------------------------------------ */
+
+  if (pathname === '/authentication/oauth-connections') {
+    if (method === 'GET') {
+      sendJson(response, 200, listConnections(auth));
+      return true;
+    }
+    if (method === 'POST') {
+      sendJson(response, 200, createConnection(auth, await body(request)));
+      return true;
+    }
+    return false;
+  }
+
+  if (
+    pathname === '/authentication/oauth-connections/discover' &&
+    method === 'POST'
+  ) {
+    sendJson(response, 200, discoverIssuer(await body(request)));
+    return true;
+  }
+
+  if (
+    (match = /^\/authentication\/oauth-connections\/([^/]+)$/.exec(pathname))
+  ) {
+    if (method === 'PATCH') {
+      sendJson(
+        response,
+        200,
+        updateConnection(auth, match[1], await body(request))
+      );
+      return true;
+    }
+    if (method === 'DELETE') {
+      sendJson(response, 200, deleteConnection(auth, match[1]));
+      return true;
+    }
+    return false;
   }
 
   /* Realms ----------------------------------------------------------------- */

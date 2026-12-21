@@ -10,6 +10,7 @@ import {
 } from '@/lib/authentication/userCapabilities';
 import {
   AuthenticationConfig,
+  AuthenticationConfigPatch,
   AuthenticationConfigResponse,
 } from '@/lib/models/authentication';
 import { Team } from '@/lib/models/Team';
@@ -222,7 +223,7 @@ export const rotateSigningKey = async (): Promise<
  * `unwrapActionResult` to throw it into `useSettingsSave`.
  */
 export const updateAuthenticationSettings = async (
-  data: Partial<AuthenticationConfig>
+  data: AuthenticationConfigPatch
 ): Promise<ActionResult<void>> =>
   runAction(async () => {
     await (
