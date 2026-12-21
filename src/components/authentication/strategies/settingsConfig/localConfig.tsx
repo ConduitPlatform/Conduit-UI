@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import SelectField from '@/components/ui/form-inputs/SelectField';
 import {
   LOCAL_VERIFICATION_METHODS,
+  type LocalConfig,
   type LocalVerificationMethod,
 } from '@/lib/models/authentication/local.config';
 
@@ -37,16 +38,9 @@ const authStrategySchema = z.object({
 type LocalStrategyFormValues = z.infer<typeof authStrategySchema>;
 
 type LocalConfigInput = {
-  enabled?: boolean;
-  verification?: {
-    required?: boolean;
-    send_email?: boolean;
-    method?: string;
-    redirect_uri?: string;
-    resend_threshold?: number;
-  };
-  forgot_password_redirect_uri?: string;
-  username_auth_enabled?: boolean;
+  [K in keyof LocalConfig['local']]?: K extends 'verification'
+    ? Partial<Omit<LocalConfig['local'][K], 'method'>> & { method?: string }
+    : LocalConfig['local'][K];
 };
 
 function verificationMethod(value: unknown): LocalVerificationMethod {
@@ -63,8 +57,10 @@ function localFormValues(
   data: LocalConfigInput | undefined
 ): LocalStrategyFormValues {
   return {
+    ...data,
     enabled: data?.enabled ?? true,
     verification: {
+      ...data?.verification,
       required: data?.verification?.required ?? false,
       send_email: data?.verification?.send_email ?? false,
       method: verificationMethod(data?.verification?.method),
@@ -148,7 +144,7 @@ export const LocalConfigForm: React.FC<
                     'verification.resend_threshold',
                     Number.isFinite(event.target.valueAsNumber)
                       ? Math.max(0, Math.trunc(event.target.valueAsNumber))
-                      : DEFAULT_RESEND_THRESHOLD_MS,
+                      : 0,
                     { shouldDirty: true, shouldValidate: true }
                   );
                 }}
