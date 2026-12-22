@@ -10,32 +10,93 @@ import SwitchField from '@/components/ui/form-inputs/SwitchField';
 import { InputField } from '@/components/ui/form-inputs/InputField';
 import { Button } from '@/components/ui/button';
 import SelectField from '@/components/ui/form-inputs/SelectField';
+import {
+  LOCAL_VERIFICATION_METHODS,
+  type LocalConfig,
+  type LocalVerificationMethod,
+} from '@/lib/models/authentication/local.config';
 
-type authStrategyFormType = z.infer<typeof authStrategySchema>;
+const DEFAULT_RESEND_THRESHOLD_MS = 60000;
+
 const authStrategySchema = z.object({
   enabled: z.boolean().default(true),
   verification: z.object({
     required: z.boolean().default(false),
     send_email: z.boolean().default(false),
-    method: z.string().default(''),
+    method: z.enum(LOCAL_VERIFICATION_METHODS).default('link'),
     redirect_uri: z.string().default(''),
-    resend_threshold: z.number().int().min(0).default(60000),
+    resend_threshold: z.preprocess(
+      value =>
+        value === '' || value === null || value === undefined
+          ? undefined
+          : Number(value),
+      z
+        .number({ error: 'Enter a number of milliseconds' })
+        .min(0, 'Must be 0 or greater')
+        .transform(Math.round)
+    ),
   }),
   forgot_password_redirect_uri: z.string().default(''),
   username_auth_enabled: z.boolean().default(false),
 });
 
+type LocalStrategyFormValues = z.output<typeof authStrategySchema>;
+
+// `method` arrives as an arbitrary string from the API; localFormValues narrows it.
+type LocalConfigInput = Partial<Omit<LocalConfig['local'], 'verification'>> & {
+  verification?: Partial<
+    Omit<LocalConfig['local']['verification'], 'method'>
+  > & {
+    method?: string;
+  };
+};
+
+function verificationMethod(value: unknown): LocalVerificationMethod {
+  return LOCAL_VERIFICATION_METHODS.find(method => method === value) ?? 'link';
+}
+
+function resendThreshold(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0
+    ? Math.round(value)
+    : DEFAULT_RESEND_THRESHOLD_MS;
+}
+
+function localFormValues(
+  data: LocalConfigInput | undefined
+): LocalStrategyFormValues {
+  return {
+    ...data,
+    enabled: data?.enabled ?? true,
+    verification: {
+      ...data?.verification,
+      required: data?.verification?.required ?? false,
+      send_email: data?.verification?.send_email ?? false,
+      method: verificationMethod(data?.verification?.method),
+      redirect_uri: data?.verification?.redirect_uri ?? '',
+      resend_threshold: resendThreshold(data?.verification?.resend_threshold),
+    },
+    forgot_password_redirect_uri: data?.forgot_password_redirect_uri ?? '',
+    username_auth_enabled: data?.username_auth_enabled ?? false,
+  };
+}
+
 export const LocalConfigForm: React.FC<
-  StrategyFormProps<authStrategyFormType>
+  Omit<StrategyFormProps<LocalStrategyFormValues>, 'data'> & {
+    data?: LocalConfigInput;
+  }
 > = ({ data, onSubmit, onCancel }) => {
-  const form = useForm<authStrategyFormType>({
+  const form = useForm<LocalStrategyFormValues>({
     resolver: rhfZodResolver(authStrategySchema),
-    defaultValues: data ? { ...data } : {},
+    defaultValues: localFormValues(data),
   });
   const { isSubmitting } = form.formState;
+  const verificationRequired = form.watch('verification.required');
+  const sendEmail = form.watch('verification.send_email');
+  const method = form.watch('verification.method');
+
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)}>
+      <form noValidate onSubmit={form.handleSubmit(onSubmit)}>
         <div className={'flex flex-col gap-1'}>
           <div className={'flex flex-row gap-x-1'}>
             <SwitchField fieldName={'enabled'} label={'Enabled'} />
@@ -45,14 +106,14 @@ export const LocalConfigForm: React.FC<
               fieldName={'verification.required'}
               label={'Email verification required'}
             />
-            {form.watch('verification.required') && (
+            {verificationRequired && (
               <SwitchField
                 fieldName={'verification.send_email'}
                 label={'Send verification email'}
               />
             )}
           </div>
-          {form.watch('verification.send_email') && (
+          {verificationRequired && sendEmail && (
             <>
               <SelectField
                 fieldName={'verification.method'}
@@ -62,16 +123,20 @@ export const LocalConfigForm: React.FC<
                   { label: 'Code', value: 'code' },
                 ]}
                 description={
-                  'Specify if the user will receive a link or a code to verify their email'
+                  method === 'code'
+                    ? 'Users verify their email by entering the code from the message.'
+                    : 'Users verify their email by opening the link in the message.'
                 }
               />
-              <InputField
-                fieldName={'verification.redirect_uri'}
-                label={'Verification redirect URI'}
-                description={
-                  'Specify where the user will be redirected to after verifying their email'
-                }
-              />
+              {method === 'link' && (
+                <InputField
+                  fieldName={'verification.redirect_uri'}
+                  label={'Verification redirect URI'}
+                  description={
+                    'Specify where the user will be redirected to after verifying their email. Leave empty only if your client sends redirectUri with each verification request.'
+                  }
+                />
+              )}
               <InputField
                 fieldName={'verification.resend_threshold'}
                 label={'Verification Resend Threshold (ms)'}

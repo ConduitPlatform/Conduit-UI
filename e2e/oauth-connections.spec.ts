@@ -70,7 +70,9 @@ test.describe('Conduit OAuth connections', () => {
     await page
       .getByRole('button', { name: 'Save changes', disabled: false })
       .click();
-    await expect(page.getByText('Realm identity saved')).toBeVisible();
+    await expect(
+      page.getByText('Realm identity saved', { exact: true })
+    ).toBeVisible();
 
     const { connections, realmSettings } = await inspectAuth<{
       connections: Array<{ _id: string }>;

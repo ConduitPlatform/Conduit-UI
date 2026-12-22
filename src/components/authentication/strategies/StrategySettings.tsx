@@ -22,6 +22,13 @@ export interface StrategySettingsProps {
   strategy: StrategyInterface;
 }
 
+const SCROLLABLE_DIALOG_KEYS = new Set(['apple', 'local']);
+
+const DIALOG_CLASSNAMES: Record<string, string | undefined> = {
+  apple: 'max-w-3xl max-h-[90vh]',
+  local: 'max-h-[90vh]',
+};
+
 export const StrategySettings: React.FC<StrategySettingsProps> = ({
   strategy,
 }) => {
@@ -80,9 +87,7 @@ export const StrategySettings: React.FC<StrategySettingsProps> = ({
         <Button variant="outline">Settings</Button>
       </DialogTrigger>
       <DialogContent
-        className={
-          strategy.key === 'apple' ? 'max-w-3xl max-h-[90vh]' : undefined
-        }
+        className={strategy.key ? DIALOG_CLASSNAMES[strategy.key] : undefined}
       >
         <DialogHeader>
           <DialogTitle className={'flex flex-row justify-between mt-5'}>
@@ -98,7 +103,7 @@ export const StrategySettings: React.FC<StrategySettingsProps> = ({
           <DialogDescription asChild>
             <div>
               <hr className={'my-2'} />
-              {strategy.key === 'apple' ? (
+              {strategy.key && SCROLLABLE_DIALOG_KEYS.has(strategy.key) ? (
                 <ScrollArea className="max-h-[calc(90vh-8rem)] pr-4">
                   {strategy.form ? (
                     <strategy.form

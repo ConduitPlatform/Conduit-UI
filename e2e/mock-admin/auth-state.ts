@@ -292,8 +292,15 @@ function baseAuthenticationConfig(): Record<string, unknown> {
     },
     local: {
       enabled: true,
-      verification: { required: false, send_email: false, redirect_uri: '' },
+      verification: {
+        required: false,
+        send_email: false,
+        method: 'link',
+        redirect_uri: '',
+        resend_threshold: 60000,
+      },
       forgot_password_redirect_uri: '',
+      username_auth_enabled: false,
     },
     google: { enabled: true },
     oauthServer: defaultOAuthServer(false),
