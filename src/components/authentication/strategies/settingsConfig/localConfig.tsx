@@ -18,43 +18,27 @@ import {
 
 const DEFAULT_RESEND_THRESHOLD_MS = 60000;
 
-const authStrategySchema = z
-  .object({
-    enabled: z.boolean().default(true),
-    verification: z.object({
-      required: z.boolean().default(false),
-      send_email: z.boolean().default(false),
-      method: z.enum(LOCAL_VERIFICATION_METHODS).default('link'),
-      redirect_uri: z.string().default(''),
-      resend_threshold: z.preprocess(
-        value =>
-          value === '' || value === null || value === undefined
-            ? undefined
-            : Number(value),
-        z
-          .number({ error: 'Enter a number of milliseconds' })
-          .min(0, 'Must be 0 or greater')
-          .transform(Math.round)
-      ),
-    }),
-    forgot_password_redirect_uri: z.string().default(''),
-    username_auth_enabled: z.boolean().default(false),
-  })
-  .superRefine((values, ctx) => {
-    const { required, send_email, method, redirect_uri } = values.verification;
-    if (
-      required &&
-      send_email &&
-      method === 'link' &&
-      redirect_uri.trim() === ''
-    ) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['verification', 'redirect_uri'],
-        message: 'A redirect URI is required for link verification',
-      });
-    }
-  });
+const authStrategySchema = z.object({
+  enabled: z.boolean().default(true),
+  verification: z.object({
+    required: z.boolean().default(false),
+    send_email: z.boolean().default(false),
+    method: z.enum(LOCAL_VERIFICATION_METHODS).default('link'),
+    redirect_uri: z.string().default(''),
+    resend_threshold: z.preprocess(
+      value =>
+        value === '' || value === null || value === undefined
+          ? undefined
+          : Number(value),
+      z
+        .number({ error: 'Enter a number of milliseconds' })
+        .min(0, 'Must be 0 or greater')
+        .transform(Math.round)
+    ),
+  }),
+  forgot_password_redirect_uri: z.string().default(''),
+  username_auth_enabled: z.boolean().default(false),
+});
 
 type LocalStrategyFormValues = z.output<typeof authStrategySchema>;
 
@@ -73,7 +57,7 @@ function verificationMethod(value: unknown): LocalVerificationMethod {
 
 function resendThreshold(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0
-    ? Math.trunc(value)
+    ? Math.round(value)
     : DEFAULT_RESEND_THRESHOLD_MS;
 }
 
@@ -149,7 +133,7 @@ export const LocalConfigForm: React.FC<
                   fieldName={'verification.redirect_uri'}
                   label={'Verification redirect URI'}
                   description={
-                    'Specify where the user will be redirected to after verifying their email'
+                    'Specify where the user will be redirected to after verifying their email. Leave empty only if your client sends redirectUri with each verification request.'
                   }
                 />
               )}

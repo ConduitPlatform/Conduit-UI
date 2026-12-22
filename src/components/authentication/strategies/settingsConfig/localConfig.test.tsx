@@ -210,7 +210,7 @@ describe('LocalConfigForm verification method', () => {
     expect(onSubmit.mock.calls[0][0].verification.resend_threshold).toBe(1501);
   });
 
-  it('requires a redirect URI in link mode', async () => {
+  it('saves link mode without a redirect URI and explains when that is safe', async () => {
     const onSubmit = renderForm(
       withEmail({
         verification: {
@@ -223,12 +223,35 @@ describe('LocalConfigForm verification method', () => {
       })
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(
-      await screen.findByText(
-        'A redirect URI is required for link verification'
-      )
-    ).toBeInTheDocument();
-    expect(onSubmit).not.toHaveBeenCalled();
+      screen.getByRole('textbox', { name: 'Verification redirect URI' })
+    ).toHaveAccessibleDescription(
+      /Leave empty only if your client sends redirectUri with each verification request\./
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0][0].verification.redirect_uri).toBe('');
+  });
+
+  it('rounds a stored decimal threshold the same way as a typed one', () => {
+    renderForm(
+      withEmail({
+        verification: {
+          required: true,
+          send_email: true,
+          method: 'link',
+          redirect_uri: '',
+          resend_threshold: 1.7,
+        },
+      })
+    );
+
+    expect(
+      screen.getByRole('spinbutton', {
+        name: 'Verification Resend Threshold (ms)',
+      })
+    ).toHaveValue(2);
   });
 });
