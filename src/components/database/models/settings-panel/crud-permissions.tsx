@@ -12,23 +12,13 @@ import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
 import { Plus, Eye, Pencil, Trash2, Lock, Unlock } from 'lucide-react';
+import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
-
-type CrudOperation = {
-  enabled: boolean;
-  authenticated: boolean;
-};
-
-type CrudOperations = {
-  create: CrudOperation;
-  read: CrudOperation;
-  update: CrudOperation;
-  delete: CrudOperation;
-};
+import type { CrudOperationsState } from './crud-state';
 
 type CrudPermissionsProps = {
-  crudOperations: CrudOperations;
-  onChange: (operations: CrudOperations) => void;
+  crudOperations: CrudOperationsState;
+  onChange: (operations: CrudOperationsState) => void;
   disabled?: boolean;
 };
 
@@ -68,7 +58,7 @@ export function CrudPermissions({
   onChange,
   disabled,
 }: CrudPermissionsProps) {
-  const handleToggleEnabled = (key: keyof CrudOperations) => {
+  const handleToggleEnabled = (key: keyof CrudOperationsState) => {
     onChange({
       ...crudOperations,
       [key]: {
@@ -78,12 +68,22 @@ export function CrudPermissions({
     });
   };
 
-  const handleToggleAuthenticated = (key: keyof CrudOperations) => {
+  const handleToggleAuthenticated = (key: keyof CrudOperationsState) => {
     onChange({
       ...crudOperations,
       [key]: {
         ...crudOperations[key],
         authenticated: !crudOperations[key].authenticated,
+      },
+    });
+  };
+
+  const setFilterableFields = (names: string[]) => {
+    onChange({
+      ...crudOperations,
+      read: {
+        ...crudOperations.read,
+        filterableFields: names.join('') === '' ? null : names,
       },
     });
   };
@@ -160,6 +160,26 @@ export function CrudPermissions({
                       onCheckedChange={() => handleToggleAuthenticated(op.key)}
                       disabled={disabled}
                     />
+                  </div>
+                )}
+                {op.key === 'read' && operation.enabled && (
+                  <div className="mt-4 space-y-2">
+                    <Label htmlFor="filterable-fields">Filterable fields</Label>
+                    <Input
+                      id="filterable-fields"
+                      placeholder="title,author"
+                      value={crudOperations.read.filterableFields?.join() ?? ''}
+                      onChange={e =>
+                        setFilterableFields(
+                          e.target.value.replace(/\s/g, '').split(',')
+                        )
+                      }
+                      disabled={disabled}
+                    />
+                    <p className="text-sm text-muted-foreground">
+                      Clients may filter the list route by these fields,
+                      separated by commas. Leave empty to turn filtering off.
+                    </p>
                   </div>
                 )}
               </div>

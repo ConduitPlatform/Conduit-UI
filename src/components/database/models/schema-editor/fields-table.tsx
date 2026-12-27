@@ -55,6 +55,8 @@ export type FormField = {
   enumValues?: string[];
   enumValueType?: string;
   fields?: FormField[];
+  wrapped?: true;
+  itemOptions?: string[];
 };
 
 type FieldsTableProps = {

@@ -18,6 +18,8 @@ export type SchemaEditorField = {
   enumValues?: string[];
   enumValueType?: string;
   fields?: SchemaEditorField[];
+  wrapped?: true;
+  itemOptions?: string[];
 };
 
 const ENUM_STORAGE_TYPES = new Set([
@@ -81,6 +83,20 @@ function assignFieldOptions(
   if (field.description) fieldDef.description = field.description;
 }
 
+/** Keeps a list in `type`: what its options apply to can depend on where they are. */
+function wrapList(
+  fieldDef: Record<string, unknown>,
+  { itemOptions = [] }: SchemaEditorField
+): Record<string, unknown> {
+  const item: Record<string, unknown> = {};
+  const list: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(fieldDef)) {
+    const isType = key === 'type' || key === 'enum' || key === 'model';
+    (isType || itemOptions.includes(key) ? item : list)[key] = value;
+  }
+  return { ...list, type: [item] };
+}
+
 /**
  * Conduit stores enums as `{ type: "String" | "Number", enum: [...] }`.
  * The editor type is Enum so those fields are not shown as plain strings.
@@ -103,6 +119,8 @@ export function extractSchemaEditorFields(
       default: normalizeFieldDefault(field.default),
       description: field.description,
       isArray: field.isArray,
+      ...(field.wrapped ? { wrapped: field.wrapped } : {}),
+      ...(field.itemOptions ? { itemOptions: field.itemOptions } : {}),
     };
 
     if (field.isGroup) {
@@ -149,6 +167,12 @@ export function schemaEditorFieldsToApi(
 
     if (field.type === 'Group' && field.fields?.length) {
       fieldDef = schemaEditorFieldsToApi(field.fields);
+      if (field.wrapped) {
+        const wrapper = { type: field.isArray ? [fieldDef] : fieldDef };
+        assignFieldOptions(wrapper, field, field.type);
+        result[field.name] = wrapper;
+        continue;
+      }
     } else if (field.type === 'Enum') {
       const valueType = enumStorageType(field.enumValueType);
       fieldDef = {
@@ -166,7 +190,9 @@ export function schemaEditorFieldsToApi(
       }
     }
 
-    result[field.name] = field.isArray ? [fieldDef] : fieldDef;
+    if (!field.isArray) result[field.name] = fieldDef;
+    else if (field.wrapped) result[field.name] = wrapList(fieldDef, field);
+    else result[field.name] = [fieldDef];
   }
 
   return result;

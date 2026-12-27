@@ -28,6 +28,7 @@ import {
   formatCellDisplayValue,
   formatDisplayValue,
 } from '@/lib/database/format-display-value';
+import { normalizeSchemaFieldDefinition } from '@/lib/database/schema-field-definition';
 import type { ModelDataPermissions } from './permissions';
 import { DataExplorerPagination } from './data-explorer-pagination';
 
@@ -198,6 +199,21 @@ export function DataGrid({
     );
   }, [documents, schemaFields]);
 
+  // reads leave these out, also when they have a value
+  const hiddenColumns = React.useMemo(() => {
+    const fields = Object.entries({
+      ...schema.fields,
+      ...schema.compiledFields,
+    });
+    return new Set(
+      fields
+        .filter(
+          ([, field]) => normalizeSchemaFieldDefinition(field).select === false
+        )
+        .map(([name]) => name)
+    );
+  }, [schema]);
+
   const handleSelectAll = (checked: boolean) => {
     if (checked) {
       onSelectRows(documents.map(doc => doc._id));
@@ -350,7 +366,10 @@ export function DataGrid({
                         </TooltipProvider>
                       ) : doc[column] === null || doc[column] === undefined ? (
                         <span className="text-muted-foreground text-xs italic">
-                          NULL
+                          {doc[column] === undefined &&
+                          hiddenColumns.has(column)
+                            ? 'Hidden'
+                            : 'NULL'}
                         </span>
                       ) : typeof doc[column] === 'object' ? (
                         <Badge variant="outline" className="text-xs">
