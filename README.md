@@ -49,17 +49,36 @@ The app listens on **port 8080** by default (`pnpm start` runs `next start -p 80
 pnpm dev
 ```
 
-Configure environment variables via `.env` / `.env.local` (see [EnvManager](src/lib/logic/EnvManager.ts) and project docs for required keys).
+Set the variables of [Configuration](#configuration) in `.env` or `.env.local`.
 
 Open http://localhost:8080 for the admin panel (use credentials from your Conduit setup).
 
+# Configuration
+
+| Variable           | Required | Description                                                                    |
+| ------------------ | -------- | ------------------------------------------------------------------------------ |
+| `API_BASE_URL`     | yes      | URL of Conduit's admin API, as reached from the UI server                      |
+| `MASTER_KEY`       | yes      | Master key of Conduit                                                          |
+| `ADMIN_SOCKET_URL` | no       | URL of Conduit's admin socket, as reached from the browser                     |
+| `PROMETHEUS_URL`   | no       | Enables metrics                                                                |
+| `LOKI_URL`         | no       | Enables the logs viewer                                                        |
+| `PORT`             | no       | Port of the container, `3000` by default. Conduit's compose files use `8080` |
+
+See [EnvManager](src/lib/logic/EnvManager.ts) for metrics credentials and for several environments in one panel.
+
+A production build keeps you signed in only over HTTPS or on `localhost`, because its session cookie is `Secure`.
+
 # Docker
 
-Build and run the production image:
+Conduit's compose files and Helm chart include the admin panel. To run only the image, use a tag for the version of your
+Conduit (`latest` is the last stable release):
 
 ```bash
-pnpm build:docker
-docker run -p 3000:3000 ghcr.io/conduitplatform/conduit-ui:latest
+docker run -p 8080:8080 -e PORT=8080 \
+  -e API_BASE_URL=http://conduit.example.com:3030 \
+  -e ADMIN_SOCKET_URL=http://conduit.example.com:3031 \
+  -e MASTER_KEY=... \
+  conduitplatform/conduit-ui:<tag>
 ```
 
-The container exposes port **3000** (see [Dockerfile](Dockerfile)).
+To build it locally, run `pnpm build:docker`.
