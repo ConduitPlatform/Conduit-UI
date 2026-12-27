@@ -4,6 +4,7 @@ import { ErrorCard } from '@/components/error/ErrorCard';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { boundaryErrorMessage } from '@/lib/utils/boundary-error-message';
 
 export default function ModuleError({
   error,
@@ -16,7 +17,7 @@ export default function ModuleError({
   const moduleSlug = pathname.split('/')[1];
 
   const message = [
-    error.message,
+    boundaryErrorMessage(error),
     error.digest ? `Error ID: ${error.digest}` : null,
   ]
     .filter(Boolean)

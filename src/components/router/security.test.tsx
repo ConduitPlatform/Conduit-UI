@@ -84,7 +84,7 @@ describe('SecurityClients secret dialog', () => {
     fireEvent.click(screen.getAllByRole('button', { name: /Add Client/ })[0]);
     expect(
       screen.getByText(
-        '*.example.com does not cover example.com. localhost and IP addresses are allowed, including a port and [::1].'
+        'Hostname only, without a scheme or port. *.example.com also covers example.com. Use * to allow any origin.'
       )
     ).toBeInTheDocument();
     chooseOption(screen.getByRole('combobox'), platformLabel);
@@ -101,9 +101,7 @@ describe('SecurityClients secret dialog', () => {
     await createClient('Other (CLI)');
 
     expect(screen.getByText(createdSecret)).toBeInTheDocument();
-    expect(
-      screen.getByText('This is the HMAC key and it cannot be recovered.')
-    ).toBeInTheDocument();
+    expect(screen.getByText(/It cannot be recovered\./)).toBeInTheDocument();
     expect(api.createSecurityClient).toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Copy client secret' }));
@@ -122,7 +120,7 @@ describe('SecurityClients secret dialog', () => {
     expect(screen.getByText('client-id-1')).toBeInTheDocument();
   });
 
-  it('shows a web secret without calling it an HMAC key', async () => {
+  it('shows a web secret without telling to send it', async () => {
     api.createSecurityClient.mockResolvedValue({
       clientId: 'web-1',
       clientSecret: createdSecret,
@@ -137,7 +135,7 @@ describe('SecurityClients secret dialog', () => {
 
     expect(screen.getByText(createdSecret)).toBeInTheDocument();
     expect(
-      screen.queryByText('This is the HMAC key and it cannot be recovered.')
+      screen.queryByText(/It cannot be recovered\./)
     ).not.toBeInTheDocument();
   });
 });

@@ -3,6 +3,7 @@ import { LoginForm } from '@/components/login/loginForm';
 import Image from 'next/image';
 import { LoginIllustration } from '@/icons';
 import { _getEnvs } from '@/lib/logic/EnvManager';
+import { buildSessionCookieOptions } from '@/lib/api/auth/cookie-options';
 
 export const metadata: Metadata = {
   title: 'Authentication',
@@ -37,7 +38,11 @@ export default async function AuthenticationPage({
               Enter your username/password to login to your account.
             </p>
           </div>
-          <LoginForm envs={envs.map(e => e.name)} defaultEnv={env} />
+          <LoginForm
+            envs={envs.map(e => e.name)}
+            defaultEnv={env}
+            secureCookies={buildSessionCookieOptions('').secure}
+          />
         </div>
       </div>
     </div>

@@ -1,5 +1,6 @@
 'use server';
 import { getApiClient } from '@/lib/api';
+import { runAction, type ActionResult } from '@/lib/api/action-result';
 import {
   EmailConfigResponse,
   EmailPayload,
@@ -181,9 +182,13 @@ export const uploadTemplate = async (_id: string) => {
   );
 };
 
-export const sendEmail = async (data: EmailPayload) => {
-  return (await getApiClient()).post(`/email/send`, data).then(res => res.data);
-};
+export const sendEmail = async (
+  data: EmailPayload
+): Promise<ActionResult<unknown>> =>
+  runAction(async () => {
+    const res = await (await getApiClient()).post(`/email/send`, data);
+    return res.data;
+  });
 
 export const reSendEmail = async (emailRecordId: string) => {
   return (await getApiClient())

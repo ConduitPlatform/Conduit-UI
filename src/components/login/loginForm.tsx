@@ -5,6 +5,7 @@ import { useCallback } from 'react';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { LoaderIcon } from 'lucide-react';
 import { useToast } from '@/lib/hooks/use-toast';
 import { useRouter } from 'next/navigation';
@@ -12,13 +13,24 @@ import { adminLogin, loginSecondFactor } from '@/lib/api';
 import SelectField from '@/components/ui/form-inputs/SelectField';
 import { postLoginPath } from '@/lib/admin-auth/password-change';
 
+const subscribeNever = () => () => {};
+
 export function LoginForm({
   envs,
   defaultEnv,
+  secureCookies = false,
 }: {
   envs: string[];
   defaultEnv?: string;
+  secureCookies?: boolean;
 }) {
+  // Browsers drop Secure cookies on plain HTTP (except localhost), so a login could not be kept
+  const isSecureContext = React.useSyncExternalStore(
+    subscribeNever,
+    () => window.isSecureContext,
+    () => true
+  );
+  const httpsRequired = secureCookies && !isSecureContext;
   const [isLoading, setIsLoading] = React.useState<boolean>(false);
   const [username, setUsername] = React.useState<string>('');
   const [password, setPassword] = React.useState<string>('');
@@ -116,6 +128,16 @@ export function LoginForm({
     return (
       <form onSubmit={onSubmit} className="mt-6">
         <div className="space-y-3">
+          {httpsRequired && (
+            <Alert variant="destructive">
+              <AlertTitle>HTTPS is required</AlertTitle>
+              <AlertDescription>
+                This page was opened over plain HTTP, so your browser will not
+                keep the login. Open the admin panel over HTTPS, or as localhost
+                on the machine it runs on.
+              </AlertDescription>
+            </Alert>
+          )}
           <div>
             <Label className="sr-only" htmlFor="username">
               Username
@@ -157,7 +179,7 @@ export function LoginForm({
               onValueChange={e => setEnvironment(e)}
             />
           </div>
-          <Button disabled={isLoading} className="w-full">
+          <Button disabled={isLoading || httpsRequired} className="w-full">
             {isLoading && <LoaderIcon className="w-4 h-4 mr-2 animate-spin" />}
             Sign In
           </Button>

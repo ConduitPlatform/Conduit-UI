@@ -3,6 +3,7 @@
 import { ErrorCard } from '@/components/error/ErrorCard';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
+import { boundaryErrorMessage } from '@/lib/utils/boundary-error-message';
 
 export default function DashboardError({
   error,
@@ -14,7 +15,7 @@ export default function DashboardError({
   return (
     <ErrorCard
       title="Dashboard Error"
-      message={error.message}
+      message={boundaryErrorMessage(error)}
       onRetry={reset}
       actions={
         <Button variant="outline" asChild>

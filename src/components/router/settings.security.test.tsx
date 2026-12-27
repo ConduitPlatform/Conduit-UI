@@ -78,10 +78,7 @@ describe('router security settings', () => {
     render(<Settings data={routerSettings()} />);
 
     expect(
-      screen.getByText(/Non-web clients must sign each request/i)
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/existing non-web clients must be recreated/i)
+      screen.getByText(/every client API request must come from a registered/i)
     ).toBeInTheDocument();
     expect(screen.getByLabelText(/Client secret encryption key/i)).toHaveValue(
       REDACTED_CONFIG_VALUE
@@ -103,6 +100,29 @@ describe('router security settings', () => {
     });
     expect(body.security).not.toHaveProperty('clientSecretEncryptionKey');
     expect(JSON.stringify(body)).not.toContain(REDACTED_CONFIG_VALUE);
+  });
+
+  it('leaves out the signing settings that the server does not return', async () => {
+    const settings = routerSettings();
+    settings.security = { clientValidation: true };
+    render(<Settings data={settings} />);
+
+    expect(
+      screen.queryByLabelText(/Client secret encryption key/i)
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByLabelText(/Signature path prefix/i)
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+
+    await waitFor(() => {
+      expect(api.patchRouterSettings).toHaveBeenCalledTimes(1);
+    });
+    expect(api.patchRouterSettings.mock.calls[0][0].security).toEqual({
+      clientValidation: true,
+    });
   });
 
   it('omits an empty encryption key from the submitted config', async () => {

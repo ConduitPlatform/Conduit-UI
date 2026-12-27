@@ -116,7 +116,7 @@ export function EmailBodyEditor({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-surface-1 backdrop-blur-xs">
+    <div className="fixed inset-0 z-50 md:left-[52px] bg-surface-1 backdrop-blur-xs">
       <div className="flex h-full w-full flex-col">
         <div className="flex items-center justify-between border-b border-border bg-surface-1 p-4">
           <div className="flex items-center space-x-4">

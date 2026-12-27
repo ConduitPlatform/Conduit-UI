@@ -1200,6 +1200,36 @@ describe('user list controls', () => {
     expect(params.has('isVerified')).toBe(false);
   });
 
+  it('keeps a filter change that is still loading when another one follows', () => {
+    const table = () => (
+      <UsersTable
+        data={[]}
+        count={0}
+        capabilities={USER_ADMIN_CAPABILITIES_V1}
+      />
+    );
+    const choose = (filter: string, option: string) => {
+      chooseOption(screen.getByRole('combobox', { name: filter }), option);
+      return (nav.replace.mock.calls.at(-1)?.[0] as string).split('?')[1];
+    };
+    nav.search = 'isActive=false';
+    const { rerender } = render(table());
+
+    const first = choose('Status', 'All statuses');
+    const second = choose('Verified', 'Unverified');
+    expect(second).toBe('isVerified=false');
+
+    // The first change arrives while the second one is still loading.
+    nav.search = first;
+    rerender(table());
+    expect(choose('Status', 'Blocked')).toBe('isActive=false&isVerified=false');
+
+    // Navigation from elsewhere, such as the back button, replaces what was requested.
+    nav.search = 'provider=google';
+    rerender(table());
+    expect(choose('Status', 'Blocked')).toBe('isActive=false&provider=google');
+  });
+
   it('writes the verified filter when the backend allows it', () => {
     render(
       <UsersTable

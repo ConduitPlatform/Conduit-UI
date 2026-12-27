@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/card';
 import { AlertTriangle, RefreshCw, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
+import { boundaryErrorMessage } from '@/lib/utils/boundary-error-message';
 
 export default function ModelDetailError({
   error,
@@ -32,7 +33,10 @@ export default function ModelDetailError({
           </div>
           <CardTitle className="text-2xl">Failed to load model</CardTitle>
           <CardDescription className="text-base">
-            {error.message || 'The requested model could not be loaded.'}
+            {boundaryErrorMessage(
+              error,
+              'The requested model could not be loaded.'
+            )}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">

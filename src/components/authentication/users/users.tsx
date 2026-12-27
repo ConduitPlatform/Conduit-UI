@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import type {
   OnChangeFn,
   RowSelectionState,
@@ -14,6 +14,7 @@ import { AddUserSheet } from '@/components/authentication/users/addUserSheet/add
 import { BulkActionsBar } from '@/components/authentication/users/BulkActionsBar';
 import { UserFilters } from '@/components/authentication/users/UserFilters';
 import { useUserActions } from '@/components/authentication/users/UserActionsProvider';
+import { useUserListPatch } from '@/components/authentication/users/useUserListPatch';
 import { useBulkUserActions } from '@/components/authentication/users/useBulkUserActions';
 import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
@@ -23,11 +24,9 @@ import {
   type UserAdminCapabilities,
 } from '@/lib/authentication/userCapabilities';
 import {
-  applyUserListPatch,
   nextSort,
   parseUserListParams,
   providerChoices,
-  type UserListPatch,
   type UserSortField,
 } from '@/lib/authentication/userListParams';
 import { MAX_REALMS_IN_FILTERS } from '@/lib/authentication/realmMembers';
@@ -62,7 +61,6 @@ export default function UsersTable({
 }>) {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const pathname = usePathname();
   const providerOptions = providers ?? providerChoices(undefined, capabilities);
   const query = useMemo(
     () => parseUserListParams(searchParams, capabilities),
@@ -101,12 +99,9 @@ export default function UsersTable({
       }),
     [data, pendingById]
   );
-  const onPatch = (patch: UserListPatch) => {
-    const params = applyUserListPatch(searchParams, patch, capabilities);
-    router.replace(`${pathname}?${params.toString()}`);
-  };
+  const { patchList, isPending } = useUserListPatch(capabilities);
   const onSort = (field: UserSortField) => {
-    onPatch({ sort: nextSort(query.sort, field) ?? null });
+    patchList({ sort: nextSort(query.sort, field) ?? null });
   };
   const columns = getUserColumns({
     showHomeRealm: realmsEnabled,
@@ -147,42 +142,17 @@ export default function UsersTable({
   useEffect(() => {
     if (debouncedSearch === urlSearch) return;
     writtenSearch.current = debouncedSearch;
-    const params = applyUserListPatch(
-      searchParams,
-      { search: debouncedSearch || null },
-      capabilities
-    );
-    router.replace(`${pathname}?${params.toString()}`);
-  }, [
-    capabilities,
-    debouncedSearch,
-    pathname,
-    router,
-    searchParams,
-    urlSearch,
-  ]);
+    patchList({ search: debouncedSearch || null });
+  }, [debouncedSearch, patchList, urlSearch]);
 
   // Deleting the last rows of the last page leaves `skip` past the end.
   useEffect(() => {
     if (data.length > 0 || count <= 0 || query.skip <= 0) return;
+    if (isPending()) return;
     const lastPageSkip = Math.floor((count - 1) / query.limit) * query.limit;
     if (lastPageSkip >= query.skip) return;
-    const params = applyUserListPatch(
-      searchParams,
-      { skip: lastPageSkip },
-      capabilities
-    );
-    router.replace(`${pathname}?${params.toString()}`);
-  }, [
-    capabilities,
-    count,
-    data.length,
-    pathname,
-    query.limit,
-    query.skip,
-    router,
-    searchParams,
-  ]);
+    patchList({ skip: lastPageSkip });
+  }, [count, data.length, isPending, patchList, query.limit, query.skip]);
 
   useEffect(() => {
     setBulkRunning(running);
@@ -207,7 +177,7 @@ export default function UsersTable({
           providers={providerOptions}
           realmsEnabled={realmsEnabled}
           realmSlugs={realmSlugs}
-          onPatch={onPatch}
+          onPatch={patchList}
         />
         <AddUserSheet
           realmsEnabled={realmsEnabled}
