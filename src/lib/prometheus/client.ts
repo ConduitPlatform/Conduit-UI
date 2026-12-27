@@ -3,6 +3,7 @@
 import axios, { AxiosInstance } from 'axios';
 import { cookies } from 'next/headers';
 import { _getEnv } from '@/lib/logic/EnvManager';
+import { stripRequest } from '@/lib/api/strip-request';
 import { ClientSecretCredential } from '@azure/identity';
 import { prometheusConfigFromEnvironment } from '@/lib/prometheus/envConfig';
 
@@ -95,6 +96,10 @@ async function createAuthenticatedClient(
     }
     return requestConfig;
   });
+  client.interceptors.response.use(
+    response => response,
+    error => Promise.reject(stripRequest(error))
+  );
 
   return client;
 }
