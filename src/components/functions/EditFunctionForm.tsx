@@ -13,6 +13,12 @@ import {
   RequestOptions,
   SocketOptions,
 } from '@/components/functions/zod';
+import {
+  toInputParams,
+  toParamRows,
+  toReturnRow,
+  toReturns,
+} from '@/components/functions/definition';
 import { rhfZodResolver } from '@/lib/zod-form';
 import { CodeField } from '@/components/ui/form-inputs/CodeField';
 import { Button } from '@/components/ui/button';
@@ -49,10 +55,10 @@ export const EditFunctionForm = ({
               middlewares: functionData.inputs?.auth ? ['authMiddleware'] : [],
               http: {
                 verb: functionData.inputs?.method!,
-                queryParams: functionData.inputs?.queryParams,
-                urlParams: functionData.inputs?.urlParams,
-                returnTypes: functionData.returns,
-                bodyParams: functionData.inputs?.bodyParams,
+                queryParams: toParamRows(functionData.inputs?.queryParams),
+                urlParams: toParamRows(functionData.inputs?.urlParams),
+                returnTypes: toReturnRow(functionData.returns),
+                bodyParams: toParamRows(functionData.inputs?.bodyParams),
               },
             },
           }
@@ -107,11 +113,13 @@ export const EditFunctionForm = ({
         inputs: {
           auth: options.middlewares.includes('authMiddleware'),
           method: options.http.verb,
-          queryParams: options.http.queryParams,
-          urlParams: options.http.urlParams,
-          bodyParams: (options.http as any)?.bodyParams,
+          ...toInputParams(
+            options.http.verb,
+            options.http,
+            functionData.inputs
+          ),
         },
-        returns: options.http.returnTypes,
+        returns: toReturns(options.http.returnTypes),
       })
         .then(() => {
           toast({
@@ -137,11 +145,9 @@ export const EditFunctionForm = ({
         inputs: {
           auth: options.middlewares.includes('authMiddleware'),
           method: options.verb,
-          queryParams: options.http.queryParams,
-          urlParams: options.http.urlParams,
-          bodyParams: (options.http as any)?.bodyParams,
+          ...toInputParams(options.verb, options.http, functionData.inputs),
         },
-        returns: options.http.returnTypes,
+        returns: toReturns(options.http.returnTypes),
       })
         .then(() => {
           toast({
