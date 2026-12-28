@@ -2,6 +2,34 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [0.17.0-alpha.15](https://github.com/ConduitPlatform/Conduit-UI/compare/v0.17.0-alpha.0...v0.17.0-alpha.15) (2026-12-28)
+
+
+### Features
+
+* **database:** edit hidden and filterable fields of a schema ([#380](https://github.com/ConduitPlatform/Conduit-UI/issues/380)) ([6fc78d7](https://github.com/ConduitPlatform/Conduit-UI/commit/6fc78d74f))
+* **authentication:** add session mode settings and realm refresh token policies ([#361](https://github.com/ConduitPlatform/Conduit-UI/issues/361)) ([5479089](https://github.com/ConduitPlatform/Conduit-UI/commit/5479089f559e9b5576bebc1897f0457888d17596))
+* **authentication:** configure local verification method ([#377](https://github.com/ConduitPlatform/Conduit-UI/issues/377)) ([61f73f7](https://github.com/ConduitPlatform/Conduit-UI/commit/61f73f78a6ec8a90a4eb82b98e86fccddf7bbb02))
+* **authentication:** edit TOTP issuer settings ([#358](https://github.com/ConduitPlatform/Conduit-UI/issues/358)) ([b70b798](https://github.com/ConduitPlatform/Conduit-UI/commit/b70b798b552b08040c2fbb810631cf792f9fe8a0))
+* **authentication:** verify and unverify users ([#364](https://github.com/ConduitPlatform/Conduit-UI/issues/364)) ([46fd4c7](https://github.com/ConduitPlatform/Conduit-UI/commit/46fd4c7d1e3a37d16b83ff5703f4ea9b29229d07))
+* **auth:** OAuth server and Conduit OAuth connections admin UI ([#376](https://github.com/ConduitPlatform/Conduit-UI/issues/376)) ([f358a53](https://github.com/ConduitPlatform/Conduit-UI/commit/f358a53909145f9f7df2b8330b4de19e67fe8b7b))
+* **auth:** require a new password on first admin login ([#372](https://github.com/ConduitPlatform/Conduit-UI/issues/372)) ([51dce9c](https://github.com/ConduitPlatform/Conduit-UI/commit/51dce9c21d1f5d57e3f592adb56612c6d147c788))
+* **database:** authorization view cleanup settings ([#371](https://github.com/ConduitPlatform/Conduit-UI/issues/371)) ([fd98cac](https://github.com/ConduitPlatform/Conduit-UI/commit/fd98cacfae89e419fbb0f13521d166cf1e2675e7))
+* **router:** show one-time client secret and write-only key ([#359](https://github.com/ConduitPlatform/Conduit-UI/issues/359)) ([e655b04](https://github.com/ConduitPlatform/Conduit-UI/commit/e655b041b4bbea8d89a06694fd81999405f68a1a))
+* **router:** socket settings in router settings ([#362](https://github.com/ConduitPlatform/Conduit-UI/issues/362)) ([4d20cb8](https://github.com/ConduitPlatform/Conduit-UI/commit/4d20cb85d1f309428037e810e577a29d03c282e5))
+* **settings:** confirm password and 2FA code for sensitive admin actions ([#373](https://github.com/ConduitPlatform/Conduit-UI/issues/373)) ([bf78fca](https://github.com/ConduitPlatform/Conduit-UI/commit/bf78fca55956915fcd7669dd10cf0423ed4249fa))
+
+
+### Bug Fixes
+
+* **api:** log failed requests without their details ([#380](https://github.com/ConduitPlatform/Conduit-UI/issues/380)) ([6fc78d7](https://github.com/ConduitPlatform/Conduit-UI/commit/6fc78d74f))
+* **functions:** save parameters and return values as the server expects them ([#380](https://github.com/ConduitPlatform/Conduit-UI/issues/380)) ([6fc78d7](https://github.com/ConduitPlatform/Conduit-UI/commit/6fc78d74f))
+* correct forms, settings and error pages ([#380](https://github.com/ConduitPlatform/Conduit-UI/issues/380)) ([6fc78d7](https://github.com/ConduitPlatform/Conduit-UI/commit/6fc78d74f))
+* **authentication:** match the strict TOTP issuer rules ([#360](https://github.com/ConduitPlatform/Conduit-UI/issues/360)) ([732215c](https://github.com/ConduitPlatform/Conduit-UI/commit/732215c4404b686e8064bd258dbc655ec390cdbd))
+* **authorization:** page relations on the server ([#370](https://github.com/ConduitPlatform/Conduit-UI/issues/370)) ([61bf275](https://github.com/ConduitPlatform/Conduit-UI/commit/61bf2757509d5673d49fb6bd83a68af6720082da))
+* **communications:** use a multiline input for the firebase private key ([#363](https://github.com/ConduitPlatform/Conduit-UI/issues/363)) ([a28a782](https://github.com/ConduitPlatform/Conduit-UI/commit/a28a782a659373f2c74ccf8ecf8b49a5f3247722))
+* forward client IP headers to Conduit Core ([#378](https://github.com/ConduitPlatform/Conduit-UI/issues/378)) ([8192d9d](https://github.com/ConduitPlatform/Conduit-UI/commit/8192d9de56a3c1e08b87ef0990d8a595f36efe69))
+
 ## [0.17.0-alpha.0](https://github.com/ConduitPlatform/Conduit-UI/compare/v0.16.0...v0.17.0-alpha.0) (2026-10-24)
 
 
