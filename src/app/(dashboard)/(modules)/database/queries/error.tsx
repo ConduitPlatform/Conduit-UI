@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import Link from 'next/link';
+import { boundaryErrorMessage } from '@/lib/utils/boundary-error-message';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -36,8 +37,10 @@ export default function DatabaseQueriesError({
             Could not load query
           </CardTitle>
           <CardDescription className="text-pretty">
-            {error.message ||
-              'The editor failed to load. You can try again or return to the list.'}
+            {boundaryErrorMessage(
+              error,
+              'The editor failed to load. You can try again or return to the list.'
+            )}
           </CardDescription>
         </CardHeader>
         <CardFooter className="flex flex-wrap gap-2 border-t bg-surface-2 px-4 py-4">

@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/form';
 import { z } from 'zod';
 import { rhfZodResolver } from '@/lib/zod-form';
+import { unwrapActionResult } from '@/lib/api/action-result';
 import { getTemplates, sendEmail } from '@/lib/api/email';
 import { Input } from '@/components/ui/input';
 import { Participant } from '@/components/email/send/participants';
@@ -93,6 +94,7 @@ export const SendEmailForm = ({
         onSubmit={form.handleSubmit(
           async data => {
             await sendEmail(data)
+              .then(unwrapActionResult)
               .then(() =>
                 router.push(
                   embedded ? '/communications/logs?tab=email' : '/email/records'

@@ -13,6 +13,8 @@ export type SchemaOptions = {
         read?: {
           enabled: boolean;
           authenticated: boolean;
+          /** Fields clients may filter the list route by. `null` turns filtering off. */
+          filterableFields?: string[] | null;
         };
         update?: {
           enabled: boolean;

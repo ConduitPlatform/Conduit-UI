@@ -1,5 +1,6 @@
 'use server';
 import { getApiClient } from '@/lib/api';
+import { runAction, type ActionResult } from '@/lib/api/action-result';
 import { afterPatchServing } from '@/lib/api/modules/afterPatchServing';
 import { PatchSettingsOptions } from '@/lib/api/modules/patch-settings-options';
 import {
@@ -111,12 +112,15 @@ export const deleteRelation = async (id: string) => {
   return res.data;
 };
 
-export const createRelation = async (relation: CreateRelationDefinition) => {
-  const res = await (
-    await getApiClient()
-  ).post<Relation>(`/authorization/relations`, relation);
-  return res.data;
-};
+export const createRelation = async (
+  relation: CreateRelationDefinition
+): Promise<ActionResult<Relation>> =>
+  runAction(async () => {
+    const res = await (
+      await getApiClient()
+    ).post<Relation>(`/authorization/relations`, relation);
+    return res.data;
+  });
 
 export const checkPermission = async (permission: CheckPermission) => {
   const res = await (

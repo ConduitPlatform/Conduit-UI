@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/card';
 import { AlertTriangle, RefreshCw, Home } from 'lucide-react';
 import Link from 'next/link';
+import { boundaryErrorMessage } from '@/lib/utils/boundary-error-message';
 
 export default function ModelsError({
   error,
@@ -33,8 +34,10 @@ export default function ModelsError({
           </div>
           <CardTitle className="text-2xl">Something went wrong</CardTitle>
           <CardDescription className="text-base">
-            {error.message ||
-              'An error occurred while loading the models page.'}
+            {boundaryErrorMessage(
+              error,
+              'An error occurred while loading the models page.'
+            )}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">

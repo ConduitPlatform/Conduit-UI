@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import {
@@ -31,7 +32,8 @@ export function ExtraOptionsPopover({
 }: ExtraOptionsPopoverProps) {
   const [open, setOpen] = React.useState(false);
 
-  const hasOptions = !!field.description;
+  const isHidden = field.select === false;
+  const hasOptions = !!field.description || isHidden;
   const fieldLabel = field.name.trim() || 'field';
 
   return (
@@ -60,7 +62,7 @@ export function ExtraOptionsPopover({
           <p>
             {disabled
               ? 'Extra options are unavailable for group fields.'
-              : 'Add a description for this field.'}
+              : 'Describe this field or hide it from clients.'}
           </p>
         </TooltipContent>
       </Tooltip>
@@ -80,6 +82,25 @@ export function ExtraOptionsPopover({
               rows={2}
               disabled={disabled}
             />
+          </div>
+
+          <div className="flex items-start gap-2">
+            <Checkbox
+              id={`hidden-${field.id}`}
+              checked={isHidden}
+              onCheckedChange={checked =>
+                onUpdate({ select: checked === true ? false : undefined })
+              }
+              disabled={disabled}
+            />
+            <div className="space-y-1">
+              <Label htmlFor={`hidden-${field.id}`} className="text-sm">
+                Hidden from clients
+              </Label>
+              <p className="text-xs text-muted-foreground text-pretty">
+                Clients can neither read nor write this field.
+              </p>
+            </div>
           </div>
         </div>
       </PopoverContent>

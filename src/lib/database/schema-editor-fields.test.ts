@@ -96,6 +96,27 @@ describe('schema editor enum fields', () => {
     });
   });
 
+  it('keeps lists and groups that are declared in type, with their options', () => {
+    const schema = {
+      members: { type: [{ type: 'Relation', model: 'User' }], select: false },
+      codes: { type: [{ type: 'String' }], select: false, required: true },
+      levels: {
+        type: [{ type: 'Number', enum: [1, 2], required: true }],
+        description: 'x',
+      },
+      owners: [{ type: 'Relation', model: 'User', select: false }],
+      visits: { type: [{ at: { type: 'Date' } }], select: false },
+      secret: { type: { key: { type: 'String' } }, select: false },
+    };
+    const fields = extractSchemaEditorFields(schema, ids());
+    assert.deepEqual(schemaEditorFieldsToApi(fields), schema);
+    const [members] = fields;
+    assert.deepEqual(
+      schemaEditorFieldsToApi([{ ...members!, isArray: false }]),
+      { members: { type: 'Relation', model: 'User', select: false } }
+    );
+  });
+
   it('recognizes enums nested inside a group', () => {
     const [group] = extractSchemaEditorFields(
       {

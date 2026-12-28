@@ -1,6 +1,7 @@
 'use server';
 import axios from 'axios';
 import { cookies } from 'next/headers';
+import { stripRequest } from '@/lib/api/strip-request';
 import { _getEnv } from '@/lib/logic/EnvManager';
 
 export const getLokiClient = async (env?: string) => {
@@ -41,7 +42,7 @@ export const getLokiClient = async (env?: string) => {
       } else {
         console.error('[Loki Error] Request setup failed:', error.message);
       }
-      return Promise.reject(error);
+      return Promise.reject(stripRequest(error));
     }
   );
 

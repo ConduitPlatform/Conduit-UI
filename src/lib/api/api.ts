@@ -5,6 +5,7 @@ import {
   applyClientIpHeaders,
   readIncomingClientIpHeaders,
 } from '@/lib/api/forward-client-ip';
+import { stripRequest } from '@/lib/api/strip-request';
 import { _getEnv } from '@/lib/logic/EnvManager';
 import { redirect, RedirectType } from 'next/navigation';
 import {
@@ -79,7 +80,7 @@ export const getApiClient = async (env?: string) => {
       } else {
         console.error('[API Error] Request setup failed:', error.message);
       }
-      return Promise.reject(error);
+      return Promise.reject(stripRequest(error));
     }
   );
   return axiosInstance;

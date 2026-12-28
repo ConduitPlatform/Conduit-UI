@@ -35,6 +35,7 @@ import {
   REDACTED_CONFIG_VALUE,
   RouterSettings,
   securitySettingsPatch,
+  type SecuritySettingsPatch,
 } from '@/lib/models/Router';
 import { patchRouterSettings } from '@/lib/api/router';
 
@@ -120,6 +121,9 @@ export const Settings = ({ data }: Props) => {
   const { save, isSaving } = useSettingsSave('Router');
   // Only Router versions that return socket settings accept them back.
   const socketsSupported = data.sockets !== undefined;
+  // The same goes for the settings of request signatures.
+  const signaturesSupported =
+    data.security?.clientSecretEncryptionKey !== undefined;
   const form = useForm<z.infer<typeof FormSchema>>({
     resolver: rhfZodResolver(FormSchema),
     defaultValues: settingsFormValues(data),
@@ -133,10 +137,9 @@ export const Settings = ({ data }: Props) => {
     encryptionKeyValue !== REDACTED_CONFIG_VALUE;
 
   const onSubmit = async (formData: z.infer<typeof FormSchema>) => {
-    const security = securitySettingsPatch(
-      formData.security,
-      encryptionKeyEdited.current
-    );
+    const security: SecuritySettingsPatch = signaturesSupported
+      ? securitySettingsPatch(formData.security, encryptionKeyEdited.current)
+      : { clientValidation: formData.security.clientValidation };
     const { sockets, ...rest } = formData;
     const dataToSubmit = {
       ...rest,
@@ -659,90 +662,94 @@ export const Settings = ({ data }: Props) => {
             />
             <div className="mt-2 mb-4 flex flex-col gap-4">
               <p className="text-sm text-muted-foreground">
-                When enabled, the router will validate security clients for all
-                requests. This requires security clients to be configured in the
-                Security section. Non-web clients must sign each request, and
-                existing non-web clients must be recreated. A bcrypt secret will
-                not verify.
+                When enabled, every client API request must come from a
+                registered security client. Web clients are checked by their
+                domain. Other clients send their ID and secret in the{' '}
+                <code>clientid</code> and <code>clientsecret</code> headers.
+                Create clients in the Security section before you turn this on.
               </p>
-              <FormField
-                control={control}
-                name="security.clientSecretEncryptionKey"
-                render={({ field }) => (
-                  <FormItem className="max-w-xl">
-                    <FormLabel>Client secret encryption key</FormLabel>
-                    <FormDescription>
-                      Write-only. A saved key is shown as [REDACTED] and is not
-                      sent again unless you type or generate a new value. An
-                      empty field is left out of the save, so the stored key
-                      stays. Generate uses 32 random bytes as standard base64.
-                      Changing a saved key makes every stored client secret
-                      unreadable.
-                    </FormDescription>
-                    <div className="flex gap-2">
-                      <FormControl>
-                        <Input
-                          disabled={!edit}
-                          title="Client secret encryption key"
-                          autoComplete="off"
-                          spellCheck={false}
-                          placeholder="Not set"
-                          className="font-mono text-accent-foreground"
-                          {...field}
-                          onChange={event => {
-                            encryptionKeyEdited.current = true;
-                            field.onChange(event);
-                          }}
-                        />
-                      </FormControl>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        disabled={!edit}
-                        onClick={generateEncryptionKey}
-                      >
-                        Generate
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        disabled={!canCopyEncryptionKey}
-                        onClick={() => {
-                          void copyEncryptionKey();
-                        }}
-                      >
-                        <Copy className="h-4 w-4" />
-                        Copy
-                      </Button>
-                    </div>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={control}
-                name="security.clientSignaturePathPrefix"
-                render={({ field }) => (
-                  <FormItem className="w-4/12">
-                    <FormLabel>Signature path prefix</FormLabel>
-                    <FormDescription>
-                      Saved with the router settings and prepended to the path
-                      used when signatures are verified. A proxy that strips
-                      /api is fixed by /api.
-                    </FormDescription>
-                    <FormControl>
-                      <Input
-                        disabled={!edit}
-                        title="Signature path prefix"
-                        placeholder="/api"
-                        className="font-mono text-accent-foreground"
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              {signaturesSupported && (
+                <>
+                  <FormField
+                    control={control}
+                    name="security.clientSecretEncryptionKey"
+                    render={({ field }) => (
+                      <FormItem className="max-w-xl">
+                        <FormLabel>Client secret encryption key</FormLabel>
+                        <FormDescription>
+                          Write-only. A saved key is shown as [REDACTED] and is
+                          not sent again unless you type or generate a new
+                          value. An empty field is left out of the save, so the
+                          stored key stays. Generate uses 32 random bytes as
+                          standard base64. Changing a saved key makes every
+                          stored client secret unreadable.
+                        </FormDescription>
+                        <div className="flex gap-2">
+                          <FormControl>
+                            <Input
+                              disabled={!edit}
+                              title="Client secret encryption key"
+                              autoComplete="off"
+                              spellCheck={false}
+                              placeholder="Not set"
+                              className="font-mono text-accent-foreground"
+                              {...field}
+                              onChange={event => {
+                                encryptionKeyEdited.current = true;
+                                field.onChange(event);
+                              }}
+                            />
+                          </FormControl>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            disabled={!edit}
+                            onClick={generateEncryptionKey}
+                          >
+                            Generate
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            disabled={!canCopyEncryptionKey}
+                            onClick={() => {
+                              void copyEncryptionKey();
+                            }}
+                          >
+                            <Copy className="h-4 w-4" />
+                            Copy
+                          </Button>
+                        </div>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={control}
+                    name="security.clientSignaturePathPrefix"
+                    render={({ field }) => (
+                      <FormItem className="w-4/12">
+                        <FormLabel>Signature path prefix</FormLabel>
+                        <FormDescription>
+                          Saved with the router settings and prepended to the
+                          path used when signatures are verified. A proxy that
+                          strips /api is fixed by /api.
+                        </FormDescription>
+                        <FormControl>
+                          <Input
+                            disabled={!edit}
+                            title="Signature path prefix"
+                            placeholder="/api"
+                            className="font-mono text-accent-foreground"
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </>
+              )}
             </div>
             <Separator className={'my-3'} />
             <FormField

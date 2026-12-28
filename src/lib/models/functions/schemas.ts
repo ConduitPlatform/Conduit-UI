@@ -1,11 +1,14 @@
+/** Definitions by name: a type, or an object with the type and whether it is required. */
+export type FunctionParams = Record<string, unknown>;
+
 interface IWebInputsInterface {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH';
   event?: string;
   cronPattern?: string;
   timezone?: string;
-  bodyParams?: { [key: string]: any }[];
-  urlParams?: { [key: string]: any }[];
-  queryParams?: { [key: string]: any }[];
+  bodyParams?: FunctionParams;
+  urlParams?: FunctionParams;
+  queryParams?: FunctionParams;
   auth?: boolean;
 }
 
@@ -21,7 +24,7 @@ export type FunctionModel = {
     | 'event'
     | 'cron';
   inputs?: IWebInputsInterface;
-  returns?: { name: string; type: any };
+  returns?: string | Record<string, unknown>;
   timeout?: number;
   createdAt: string | Date;
   updatedAt: string | Date;

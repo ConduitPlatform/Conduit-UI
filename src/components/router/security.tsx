@@ -95,7 +95,7 @@ const UpdateClientSchema = z.object({
 });
 
 const DOMAIN_FIELD_DESCRIPTION =
-  '*.example.com does not cover example.com. localhost and IP addresses are allowed, including a port and [::1].';
+  'Hostname only, without a scheme or port. *.example.com also covers example.com. Use * to allow any origin.';
 
 type RevealedClientSecret = {
   clientId: string;
@@ -177,7 +177,8 @@ function ClientSecretDialog({
           </div>
           {nonWeb && (
             <p className="text-sm text-muted-foreground">
-              This is the HMAC key and it cannot be recovered.
+              Send it in the <code>clientsecret</code> header, with the client
+              ID in <code>clientid</code>. It cannot be recovered.
             </p>
           )}
           <div className="flex items-center gap-2">

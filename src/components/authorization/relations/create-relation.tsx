@@ -34,10 +34,27 @@ import { Badge } from '@/components/ui/badge';
 import { getSchemas } from '@/lib/api/database';
 import { ResourceDefinition } from '@/lib/models/authorization';
 import { createRelation } from '@/lib/api/authorization';
+import { unwrapActionResult } from '@/lib/api/action-result';
 
 type CreateRelationFormProps = {
   resourceTypes: { [key: string]: ResourceDefinition };
 };
+
+/** Entities of a type can be browsed only if a schema has its name. Returns an effect cleanup. */
+function checkDbSchema(type: string, onResult: (exists: boolean) => void) {
+  let stale = false;
+  onResult(false);
+  if (type) {
+    getSchemas({ skip: 0, limit: 1000, search: type })
+      .then(res => {
+        if (!stale) onResult(res.schemas.some(schema => schema.name === type));
+      })
+      .catch(() => {});
+  }
+  return () => {
+    stale = true;
+  };
+}
 
 export default function CreateRelationForm({
   resourceTypes,
@@ -96,19 +113,14 @@ export default function CreateRelationForm({
     }
   }, [subjectType, targetType]);
 
-  useEffect(() => {
-    getSchemas({ skip: 0, limit: 1000, search: subjectType }).then(res => {
-      'use client';
-      setSubjectTypeHasDbSchema(res.schemas?.length > 0);
-    });
-  }, [subjectType]);
-
-  useEffect(() => {
-    getSchemas({ skip: 0, limit: 1000, search: subjectType }).then(res => {
-      'use client';
-      setTargetTypeHasDbSchema(res.schemas?.length > 0);
-    });
-  }, [targetTypeHasDbSchema]);
+  useEffect(
+    () => checkDbSchema(subjectType, setSubjectTypeHasDbSchema),
+    [subjectType]
+  );
+  useEffect(
+    () => checkDbSchema(targetType, setTargetTypeHasDbSchema),
+    [targetType]
+  );
 
   // Handle creating a new relation
   const handleCreateRelation = useCallback(async () => {
@@ -134,13 +146,21 @@ export default function CreateRelationForm({
       return;
     }
 
-    // In a real app, this would be an API call
+    setError(null);
     setIsCreating(true);
-    await createRelation({
-      subject: `${subjectType}:${subjectId}`,
-      relation: selectedRelation,
-      resource: `${targetType}:${targetId}`,
-    });
+    try {
+      unwrapActionResult(
+        await createRelation({
+          subject: `${subjectType}:${subjectId}`,
+          relation: selectedRelation,
+          resource: `${targetType}:${targetId}`,
+        })
+      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to create relation');
+      setIsCreating(false);
+      return;
+    }
     router.push('/authorization/relations');
   }, [subjectType, targetType, subjectId, targetId, selectedRelation, router]);
 

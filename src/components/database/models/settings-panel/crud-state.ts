@@ -7,7 +7,7 @@ export type CrudOperationState = {
 
 export type CrudOperationsState = {
   create: CrudOperationState;
-  read: CrudOperationState;
+  read: CrudOperationState & { filterableFields?: string[] | null };
   update: CrudOperationState;
   delete: CrudOperationState;
 };
@@ -46,7 +46,10 @@ export function deriveCrudOperationsFromSchema(
 
   return {
     create: fromOp('create'),
-    read: fromOp('read'),
+    read: {
+      ...fromOp('read'),
+      filterableFields: crud.read?.filterableFields,
+    },
     update: fromOp('update'),
     delete: fromOp('delete'),
   };

@@ -8,10 +8,8 @@ import {
   FormControl,
   FormField,
   FormItem,
-  FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-import { Checkbox } from '@/components/ui/checkbox';
 import { TrashIcon } from 'lucide-react';
 import { ParamsEnum } from '@/components/functions/zod';
 import {
@@ -73,23 +71,6 @@ export const UrlParamsForm = () => {
                 </FormItem>
               )}
             />
-            <FormField
-              control={form.control}
-              name={`options.http.urlParams.${index}.required` as const}
-              render={({ field }) => {
-                return (
-                  <FormItem className="flex items-start space-x-1 space-y-0">
-                    <FormControl>
-                      <Checkbox
-                        checked={field.value?.required}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                    <FormLabel className="font-normal">Required</FormLabel>
-                  </FormItem>
-                );
-              }}
-            />
             <Button
               type="button"
               variant="ghost"
@@ -105,7 +86,6 @@ export const UrlParamsForm = () => {
         type="button"
         onClick={() =>
           append({
-            required: false,
             params: { name: undefined, type: undefined },
           })
         }

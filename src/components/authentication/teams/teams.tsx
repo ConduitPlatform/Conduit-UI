@@ -63,8 +63,9 @@ export default function TeamsTable({
     const skip = parseInt(searchParams.get('skip') ?? '0');
     const limit = parseInt(searchParams.get('limit') ?? '10');
     getTeams(skip, limit, {
-      parentTeam: params.get('parentTeam') ?? '',
-      sort: params.get('sort') ?? '',
+      // The admin API refuses empty values.
+      parentTeam: params.get('parentTeam') || undefined,
+      sort: params.get('sort') || undefined,
       search,
       ...(realmFilter ? { realm: true } : {}),
     }).then(data => {

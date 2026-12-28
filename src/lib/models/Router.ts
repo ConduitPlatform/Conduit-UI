@@ -57,8 +57,9 @@ export const DEFAULT_SOCKET_SETTINGS: SocketSettings = {
 
 export type SecuritySettings = {
   clientValidation: boolean;
-  clientSecretEncryptionKey: string;
-  clientSignaturePathPrefix: string;
+  /** Only returned by Router versions that verify request signatures. */
+  clientSecretEncryptionKey?: string;
+  clientSignaturePathPrefix?: string;
 };
 
 /** Marker the admin API returns for a stored sensitive value. Never send it back. */
@@ -68,12 +69,7 @@ export const REDACTED_CONFIG_VALUE = '[REDACTED]';
  * Security block for PATCH /config/router.
  * `clientSecretEncryptionKey` is omitted unless this edit typed or generated a value.
  */
-export type SecuritySettingsPatch = Omit<
-  SecuritySettings,
-  'clientSecretEncryptionKey'
-> & {
-  clientSecretEncryptionKey?: string;
-};
+export type SecuritySettingsPatch = SecuritySettings;
 
 export type RouterSettingsPatch = Omit<RouterSettings, 'security'> & {
   security: SecuritySettingsPatch;
@@ -98,7 +94,7 @@ export function securitySettingsPatch(
   };
   if (
     encryptionKeyEdited &&
-    clientSecretEncryptionKey !== '' &&
+    clientSecretEncryptionKey &&
     clientSecretEncryptionKey !== REDACTED_CONFIG_VALUE
   ) {
     patch.clientSecretEncryptionKey = clientSecretEncryptionKey;

@@ -79,8 +79,8 @@ export default function DatabaseEntitySelectionModal({
   );
 
   useEffect(() => {
-    fetchData(currentPage, searchTerm);
-  }, [entityType, currentPage, searchTerm]);
+    if (open) fetchData(currentPage, searchTerm);
+  }, [open, entityType, currentPage, searchTerm]);
 
   // Get display fields based on entity type
   const displayFields = useMemo(() => {

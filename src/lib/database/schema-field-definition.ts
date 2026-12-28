@@ -10,6 +10,10 @@ export type NormalizedSchemaFieldDefinition = {
   description?: string;
   enumValues?: unknown;
   groupFields?: Record<string, unknown>;
+  /** The list or group is declared in `type`, with its options next to it. */
+  wrapped?: true;
+  /** The options that a list in `type` declares on its items. */
+  itemOptions?: string[];
 };
 
 const FIELD_OPTION_KEYS = new Set([
@@ -98,11 +102,40 @@ function partitionGroupFields(fieldDef: Record<string, unknown>): {
   };
 }
 
+function isGroupDefinition(definition: Record<string, unknown>): boolean {
+  return (
+    !definition.type &&
+    !definition.model &&
+    !isPrimitiveEnumList(definition.enum)
+  );
+}
+
+type Wrapper = Pick<
+  NormalizedSchemaFieldDefinition,
+  'wrapped' | 'itemOptions'
+> & { options: Record<string, unknown> };
+
+function wrapperOf(
+  options: Record<string, unknown>,
+  inner: Record<string, unknown>
+): Wrapper {
+  const itemOptions = Object.keys(inner).filter(
+    key => inner.type && FIELD_OPTION_KEYS.has(key) && key !== 'enum'
+  );
+  return {
+    options,
+    wrapped: true,
+    ...(itemOptions.length > 0 ? { itemOptions } : {}),
+  };
+}
+
 function unwrapDefinition(definition: unknown): {
   isArray: boolean;
   fieldDef: unknown;
+  wrapper?: Wrapper;
 } {
   let isArray = false;
+  let wrapper: Wrapper | undefined;
   let fieldDef: unknown = definition;
 
   if (Array.isArray(definition)) {
@@ -117,26 +150,37 @@ function unwrapDefinition(definition: unknown): {
     isArray = true;
     const inner = fieldDef.type[0];
     if (typeof inner === 'string') {
+      wrapper = wrapperOf(fieldDef, {});
       fieldDef = { ...fieldDef, type: inner };
     } else if (isPlainObject(inner)) {
       const { type: _ignored, ...parentRest } = fieldDef;
-      fieldDef = { ...parentRest, ...inner };
+      wrapper = wrapperOf(parentRest, inner);
+      fieldDef = isGroupDefinition(inner) ? inner : { ...parentRest, ...inner };
     } else {
       fieldDef = { ...fieldDef, type: 'String' };
     }
   } else if (isPlainObject(fieldDef) && isPlainObject(fieldDef.type)) {
     const { type: nested, ...parentRest } = fieldDef;
-    fieldDef = { ...parentRest, ...nested };
+    if (isGroupDefinition(nested)) {
+      wrapper = wrapperOf(parentRest, nested);
+      fieldDef = nested;
+    } else {
+      fieldDef = { ...parentRest, ...nested };
+    }
   }
 
-  return { isArray, fieldDef };
+  return { isArray, fieldDef, wrapper };
 }
 
 /** Normalize a Conduit schema field definition into a UI-friendly shape. */
 export function normalizeSchemaFieldDefinition(
   definition: unknown
 ): NormalizedSchemaFieldDefinition {
-  const { isArray, fieldDef } = unwrapDefinition(definition);
+  const { isArray, fieldDef, wrapper } = unwrapDefinition(definition);
+  const wrapping = wrapper && {
+    wrapped: wrapper.wrapped,
+    ...(wrapper.itemOptions ? { itemOptions: wrapper.itemOptions } : {}),
+  };
 
   if (typeof fieldDef === 'string') {
     return {
@@ -174,7 +218,8 @@ export function normalizeSchemaFieldDefinition(
       isGroup: true,
       type: 'Group',
       groupFields,
-      ...options,
+      ...(wrapper ? extractFieldOptions(wrapper.options) : options),
+      ...wrapping,
     };
   }
 
@@ -186,5 +231,6 @@ export function normalizeSchemaFieldDefinition(
     type,
     ...(relatedModel ? { relatedModel } : {}),
     ...extractFieldOptions(fieldDef),
+    ...wrapping,
   };
 }
